@@ -7,6 +7,14 @@ Product ownership is generated from the provider registrations. Lifecycle guides
 
 See [provider configuration](provider-configuration.md), [environment variables](environment-variables.md), and the [provider schema](generated/provider.md).
 
+## Platform & Workspaces
+
+| Terraform type | Kind | Guide | Schema |
+| --- | --- | --- | --- |
+| `prisma-airs_workspace` | Resource | [Lifecycle](../resources/workspace.md) | [Attributes](generated/prisma-airs_workspace.md) |
+| `prisma-airs_workspace` | Data source | [Lifecycle](../data-sources/workspace.md) | [Attributes](generated/data-source-prisma-airs_workspace.md) |
+| `prisma-airs_workspaces` | Data source | [Lifecycle](../data-sources/workspaces.md) | [Attributes](generated/prisma-airs_workspaces.md) |
+
 ## AI Runtime Security
 
 | Terraform type | Kind | Guide | Schema |

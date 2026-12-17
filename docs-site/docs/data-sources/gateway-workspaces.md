@@ -1,5 +1,9 @@
 # AI Gateway workspace discovery
 
+:::warning[Deprecated]
+Use [`data.prisma-airs_workspaces`](workspaces.md) to list workspaces from the parent AIRS Workspace Service.
+:::
+
 `prisma-airs_gateway_workspaces` lists safe admin-plane workspace metadata.
 
 ```hcl

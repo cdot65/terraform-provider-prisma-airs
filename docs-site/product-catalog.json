@@ -1,5 +1,27 @@
 [
   {
+    "id": "platform",
+    "label": "Platform & Workspaces",
+    "implemented": true,
+    "endpoints": [],
+    "resources": [
+      {
+        "name": "prisma-airs_workspace",
+        "guide": "resources/workspace"
+      }
+    ],
+    "data_sources": [
+      {
+        "name": "prisma-airs_workspace",
+        "guide": "data-sources/workspace"
+      },
+      {
+        "name": "prisma-airs_workspaces",
+        "guide": "data-sources/workspaces"
+      }
+    ]
+  },
+  {
     "id": "runtime",
     "label": "AI Runtime Security",
     "implemented": true,

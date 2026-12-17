@@ -1,5 +1,9 @@
 # AI Gateway workspace lookup
 
+:::warning[Deprecated]
+Use [`data.prisma-airs_workspace`](workspace.md) to read workspaces from the parent AIRS Workspace Service.
+:::
+
 `prisma-airs_gateway_workspace` reads safe workspace metadata through the tenant admin plane.
 
 ```hcl

@@ -5,6 +5,9 @@ subcategory: "AI Gateway"
 
 # prisma-airs_gateway_workspace Data Source
 
+**Deprecated**
+Use [`data.prisma-airs_workspace`](https://cdot65.github.io/terraform-provider-prisma-airs/data-sources/workspace/) to read workspaces from the parent AIRS Workspace Service.
+
 `prisma-airs_gateway_workspace` reads safe workspace metadata through the tenant admin plane.
 
 ```hcl
