@@ -160,7 +160,8 @@ func TestGatewayEgressAllowlistTagsAndCustomSlugs(t *testing.T) {
 			id := fmt.Sprintf("prv-%d", provCreates)
 			slug, _ := b["slug"].(string)
 			if slug == "" {
-				slug = "auto-prov-slug-" + id
+				nameStr, _ := b["name"].(string)
+				slug = "auto-" + strings.ToLower(strings.ReplaceAll(nameStr, " ", "-"))
 			}
 			rec := map[string]any{
 				"id":              id,
@@ -294,7 +295,7 @@ resource "prisma-airs_gateway_provider" "ws_openai_auto" {
 					resource.TestCheckResourceAttr("prisma-airs_gateway_integration.openai", "slug", "custom-openai-int"),
 					resource.TestCheckResourceAttr("prisma-airs_gateway_integration.openai", "tags.env", "prod"),
 					resource.TestCheckResourceAttr("prisma-airs_gateway_provider.ws_openai", "slug", "custom-ws-openai"),
-					resource.TestCheckResourceAttr("prisma-airs_gateway_provider.ws_openai_auto", "slug", "auto-prov-slug-prv-2"),
+					resource.TestCheckResourceAttr("prisma-airs_gateway_provider.ws_openai_auto", "slug", "auto-workspace-openai-auto"),
 					func(*terraform.State) error {
 						mu.Lock()
 						defer mu.Unlock()
@@ -315,7 +316,7 @@ resource "prisma-airs_gateway_provider" "ws_openai_auto" {
 					resource.TestCheckNoResourceAttr("prisma-airs_gateway_egress_allowlist.openai", "description"),
 					resource.TestCheckNoResourceAttr("prisma-airs_gateway_integration.openai", "tags.%"),
 					resource.TestCheckResourceAttr("prisma-airs_gateway_provider.ws_openai", "slug", "custom-ws-openai-v2"),
-					resource.TestCheckResourceAttr("prisma-airs_gateway_provider.ws_openai_auto", "slug", "auto-prov-slug-prv-2"),
+					resource.TestCheckResourceAttr("prisma-airs_gateway_provider.ws_openai_auto", "slug", "auto-workspace-openai-auto"),
 					func(*terraform.State) error {
 						mu.Lock()
 						defer mu.Unlock()
