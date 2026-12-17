@@ -12,8 +12,10 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | --- | --- | --- | --- | --- |
 | `client_id` | `string` | optional | — | Shared OAuth2 client ID. Can also be set via PANW_MGMT_CLIENT_ID. |
 | `client_secret` | `string` | optional | yes | Shared OAuth2 client secret. Can also be set via PANW_MGMT_CLIENT_SECRET. |
+| `iam_endpoint` | `string` | optional | — | SCM IAM endpoint override (/iam/v1) for workspace scopes and access policies. Can also be set via PANW_IAM_ENDPOINT. |
 | `token_endpoint` | `string` | optional | — | Shared OAuth2 token endpoint override. Can also be set via PANW_MGMT_TOKEN_ENDPOINT. |
 | `tsg_id` | `string` | optional | — | Tenant Service Group ID. Can also be set via PANW_MGMT_TSG_ID. |
+| `workspace_service_endpoint` | `string` | optional | — | AIRS Workspace Service endpoint override (/airs/workspace/v1). Can also be set via PANW_WORKSPACE_SERVICE_ENDPOINT. |
 
 ## gateway
 
@@ -25,7 +27,7 @@ Nesting: `single`.
 | --- | --- | --- | --- | --- |
 | `admin_endpoint` | `string` | optional | — | Gateway admin-plane management endpoint override. Can also be set via PANW_AI_GW_ADMIN_ENDPOINT. |
 | `data_endpoint` | `string` | optional | — | Gateway data-plane management endpoint override. Can also be set via PANW_AI_GW_DATA_ENDPOINT. |
-| `iam_endpoint` | `string` | optional | — | SCM IAM endpoint override for workspace scope orchestration. Can also be set via PANW_IAM_ENDPOINT. |
+| `iam_endpoint` | `string` | optional | — | Deprecated SCM IAM endpoint override for workspace scope orchestration. Prefer top-level iam_endpoint. Can also be set via PANW_IAM_ENDPOINT. |
 
 ## red_team
 

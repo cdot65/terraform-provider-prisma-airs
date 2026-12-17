@@ -98,7 +98,8 @@
       {
         "name": "iam_endpoint",
         "environment": "PANW_IAM_ENDPOINT",
-        "description": "SCM IAM endpoint override for workspace scope orchestration."
+        "description": "Deprecated SCM IAM endpoint override for workspace scope orchestration. Prefer top-level iam_endpoint.",
+        "deprecated": "Use top-level iam_endpoint or PANW_IAM_ENDPOINT instead."
       }
     ],
     "resources": [
