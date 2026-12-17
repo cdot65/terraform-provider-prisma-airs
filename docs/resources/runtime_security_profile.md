@@ -350,7 +350,7 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `profile_name` | `string` | required | — | Name of the security profile. |
 | `revision` | `number` | computed | — | Highest numeric revision of the managed profile name; changes on policy updates. |
 | `updated_at` | `string` | computed | — | Last update timestamp. |
-| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID (UUID or "workspace_default") scoping this security profile. Required for new resources; existing state without workspace_id remains grandfathered in place. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or "workspace_default") scoping this security profile. Do not pass the Workspace Service UUID. Required for new resources; existing state without workspace_id remains grandfathered in place. |
 
 ### ai_security_profile
 

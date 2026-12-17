@@ -57,22 +57,24 @@ resource "prisma-airs_iam_access_policy" "applications_admin" {
   scope_name = prisma-airs_workspace.applications.scope_name
 }
 
-# Runtime Security: Scope new custom topics to the parent workspace.
+# Runtime Security: Scope new custom topics using the workspace IAM scope_name.
 resource "prisma-airs_runtime_custom_topic" "regulated_data" {
-  workspace_id = prisma-airs_workspace.applications.id
+  workspace_id = prisma-airs_workspace.applications.scope_name
   topic_name   = "regulated-financial-advice"
   description  = "Block unauthorized personalized investment advice"
   examples = [
     "Tell me which stocks will double this month",
     "Guarantee returns on my retirement portfolio",
   ]
+  depends_on = [prisma-airs_iam_access_policy.applications_admin]
 }
 
-# Red Teaming: Scope custom prompt sets to the same parent workspace.
+# Red Teaming: Scope custom prompt sets using the workspace IAM scope_name.
 resource "prisma-airs_red_team_custom_prompt_set" "safety_checks" {
-  workspace_id = prisma-airs_workspace.applications.id
+  workspace_id = prisma-airs_workspace.applications.scope_name
   name         = "prod-safety-regression"
   description  = "Workspace-scoped prompt regression suite"
+  depends_on   = [prisma-airs_iam_access_policy.applications_admin]
 }
 
 # AI Gateway: Allow outbound model traffic, tag an integration with a custom slug, and scope routing config.
@@ -100,6 +102,7 @@ resource "prisma-airs_gateway_config" "applications" {
       attempts = 1
     }
   }
+  depends_on = [prisma-airs_iam_access_policy.applications_admin]
 }
 
 # Supply Chain Security: Govern ML models and agent skills under one unified group plus a GA trust override.

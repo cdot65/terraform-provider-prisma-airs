@@ -101,5 +101,8 @@ func (r *securityProfileResource) ValidateConfig(ctx context.Context, req resour
 		if p.ContentTypeConfigurations != nil && (p.DataProtection != nil || p.AppProtection != nil || len(p.ModelProtection) > 0 || len(p.AgentProtection) > 0) {
 			resp.Diagnostics.AddError("Conflicting protection layouts", "Configure legacy protection blocks or content_type_configurations within each ai_security_profile, while keeping latency, storage and conversation settings shared. Imported mixed policies can be read; resolve their protection ownership before mutation.")
 		}
+		if p.ContentTypeConfigurations != nil && !p.ContentTypeMode.IsUnknown() && (p.ContentTypeMode.IsNull() || p.ContentTypeMode.ValueString() == "") {
+			resp.Diagnostics.AddError("Missing content_type_mode for directional profile", "Set content_type_mode = \"per_content_type\" when configuring content_type_configurations on ai_security_profile.")
+		}
 	}
 }

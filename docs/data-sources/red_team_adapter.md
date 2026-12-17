@@ -35,7 +35,7 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `script` | `string` | computed | yes | Decoded Python script; never executed by this data source. |
 | `status` | `string` | computed | — | DRAFT or ACTIVE. |
 | `variables` | `map(object)` | computed | yes | Variable key/type inventory; redacted secrets have null values. |
-| `workspace_id` | `string` | optional | — | Optional AIRS workspace ID sent in x-workspace-id for workspace-scoped tenants. |
+| `workspace_id` | `string` | optional | — | Optional AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or "workspace_default") sent in x-workspace-id for workspace-scoped tenants. |
 
 #### Attributes.variables
 

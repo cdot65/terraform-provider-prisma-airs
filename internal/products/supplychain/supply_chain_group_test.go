@@ -547,3 +547,94 @@ func TestSupplyChainGroupsAndSecurityRulesDataSources(t *testing.T) {
 		t.Fatalf("unexpected rules state: %+v", rState.Rules)
 	}
 }
+
+func TestSupplyChainGroupRuleInstancesDataSource(t *testing.T) {
+	ctx := context.Background()
+	const scsgUUID = "550e8400-e29b-41d4-a716-446655440000"
+	const riUUID = "660e8400-e29b-41d4-a716-446655440001"
+	const sgUUID = "770e8400-e29b-41d4-a716-446655440002"
+	const ruleUUID = "880e8400-e29b-41d4-a716-446655440003"
+
+	var capturedQuery string
+	pdata := newTestModelSecProviderData(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/mgmt/v1/supply-chain-security-groups/"+scsgUUID+"/rule-instances" {
+			capturedQuery = r.URL.RawQuery
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"rule_instances": []map[string]any{
+					{
+						"uuid":                riUUID,
+						"tsg_id":              "123",
+						"security_group_uuid": sgUUID,
+						"security_rule_uuid":  ruleUUID,
+						"artifact_type":       "SKILL",
+						"state":               "ALLOWING",
+						"field_values":        map[string]any{"approved_formats": []string{"safetensors"}},
+						"rule": map[string]any{
+							"uuid":          ruleUUID,
+							"name":          "Prompt Injection in Skill",
+							"description":   "Detects skill prompt injection",
+							"rule_type":     "ARTIFACT",
+							"artifact_type": "SKILL",
+						},
+						"created_at": "2026-12-17T00:00:00Z",
+						"updated_at": "2026-12-17T01:00:00Z",
+					},
+				},
+				"pagination": map[string]any{"total_items": 1},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	ds := NewSupplyChainGroupRuleInstancesDataSource()
+	var sr datasource.SchemaResponse
+	ds.Schema(ctx, datasource.SchemaRequest{}, &sr)
+	var cr datasource.ConfigureResponse
+	ds.(datasource.DataSourceWithConfigure).Configure(ctx, datasource.ConfigureRequest{ProviderData: pdata}, &cr)
+	if cr.Diagnostics.HasError() {
+		t.Fatal(cr.Diagnostics)
+	}
+
+	cfgModel := SupplyChainGroupRuleInstancesDataSourceModel{
+		SupplyChainGroupUUID: types.StringValue(scsgUUID),
+		ArtifactType:         types.StringValue("SKILL"),
+		SecurityRuleUUID:     types.StringValue(ruleUUID),
+		State:                types.StringValue("ALLOWING"),
+		IsCustom:             types.BoolValue(false),
+	}
+	cfgState := tfsdk.State{Schema: sr.Schema}
+	if d := cfgState.Set(ctx, cfgModel); d.HasError() {
+		t.Fatal(d)
+	}
+
+	rr := datasource.ReadResponse{State: tfsdk.State{Schema: sr.Schema}}
+	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: sr.Schema, Raw: cfgState.Raw}}, &rr)
+	if rr.Diagnostics.HasError() {
+		t.Fatalf("rule instances Read failed: %v", rr.Diagnostics)
+	}
+	for _, want := range []string{"artifact_type=SKILL", "security_rule_uuid=" + ruleUUID, "state=ALLOWING", "is_custom=false"} {
+		if !strings.Contains(capturedQuery, want) {
+			t.Fatalf("expected query param %q in %q", want, capturedQuery)
+		}
+	}
+
+	var got SupplyChainGroupRuleInstancesDataSourceModel
+	if d := rr.State.Get(ctx, &got); d.HasError() {
+		t.Fatal(d)
+	}
+	if got.TotalCount.ValueInt64() != 1 || len(got.Items) != 1 {
+		t.Fatalf("expected 1 rule instance, got total=%d items=%d", got.TotalCount.ValueInt64(), len(got.Items))
+	}
+	item := got.Items[0]
+	if item.UUID.ValueString() != riUUID || item.RuleName.ValueString() != "Prompt Injection in Skill" || item.State.ValueString() != "ALLOWING" || item.ArtifactType.ValueString() != "SKILL" {
+		t.Fatalf("unexpected rule instance item: %+v", item)
+	}
+	var fields map[string][]string
+	if d := item.FieldValues.ElementsAs(ctx, &fields, false); d.HasError() {
+		t.Fatal(d)
+	}
+	if len(fields["approved_formats"]) != 1 || fields["approved_formats"][0] != "safetensors" {
+		t.Fatalf("unexpected field_values: %+v", fields)
+	}
+}

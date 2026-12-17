@@ -66,12 +66,12 @@ Remove the `moved {}` block in a later commit after all environments have applie
 
 ### 3. Adopt `workspace_id` on Runtime and Red Team resources
 
-All new Runtime (`prisma-airs_runtime_security_profile`, `prisma-airs_runtime_custom_topic`, `prisma-airs_runtime_api_key`) and Red Team (`prisma-airs_red_team_target`, `prisma-airs_red_team_adapter`, `prisma-airs_red_team_custom_prompt_set`) resources must specify `workspace_id` at plan time:
+All new Runtime (`prisma-airs_runtime_security_profile`, `prisma-airs_runtime_custom_topic`, `prisma-airs_runtime_api_key`) and Red Team (`prisma-airs_red_team_target`, `prisma-airs_red_team_adapter`, `prisma-airs_red_team_custom_prompt_set`) resources must specify `workspace_id` at plan time using the workspace's **SCM IAM `scope_name`** (`prisma-airs_workspace.<name>.scope_name` or `"workspace_default"`). By contrast, AI Gateway resources (`prisma-airs_gateway_*`) continue to take the **Workspace Service UUID** (`prisma-airs_workspace.<name>.id`).
 
 - **Existing state is grandfathered:** Unscoped resources already in v0.13.0 state continue to refresh and update in place without replacement.
-- **In-place adoption:** Setting `workspace_id = "workspace_default"` on an existing unscoped Runtime resource, or setting `workspace_id = "<workspace-uuid>"` on an existing unscoped Red Team resource, adopts the workspace in place without replacement.
+- **In-place adoption:** Setting `workspace_id = "workspace_default"` on an existing unscoped Runtime resource, or setting `workspace_id = "<scope-name>"` (for example `prisma-airs_workspace.<name>.scope_name` or `"workspace_default"`) on an existing unscoped Red Team resource, adopts the workspace in place without replacement.
 - **Switching explicit workspaces:** Changing `workspace_id` from one explicit workspace to another plans replacement (as the remote services do not move resources across workspaces).
-- **Scoped imports:** Pass `<workspace_id>/<resource_id>` to `terraform import` to import directly into a specific workspace. Bare IDs remain supported (defaulting Runtime imports to `workspace_default` and leaving Red Team imports unscoped).
+- **Scoped imports:** Pass `<scope_name>/<resource_id>` to `terraform import` to import directly into a specific workspace. Bare IDs remain supported (defaulting Runtime imports to `workspace_default` and leaving Red Team imports unscoped).
 
 ### 4. Promote `iam_endpoint` to the provider root
 

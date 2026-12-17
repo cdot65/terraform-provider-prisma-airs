@@ -32,7 +32,7 @@ func (d *adapterDataSource) Metadata(_ context.Context, req datasource.MetadataR
 func (d *adapterDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	wsAttr := schema.StringAttribute{
 		Optional:    true,
-		Description: "Optional AIRS workspace ID sent in x-workspace-id for workspace-scoped tenants.",
+		Description: "Optional AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") sent in x-workspace-id for workspace-scoped tenants.",
 		Validators:  tfutil.WorkspaceIDValidators(),
 	}
 	if d.list {

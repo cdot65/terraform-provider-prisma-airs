@@ -69,7 +69,7 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				},
 			},
 			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
-				"AIRS workspace ID (UUID or \"workspace_default\") scoping this Runtime API key. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				"AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") scoping this Runtime API key. Do not pass the Workspace Service UUID. Required for new resources; existing state without workspace_id remains grandfathered in place.",
 				aisec.DefaultWorkspaceID,
 			),
 			"api_key_id": schema.StringAttribute{

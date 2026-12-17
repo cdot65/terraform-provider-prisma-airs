@@ -120,6 +120,10 @@ func TestRequireWorkspaceIDOnCreate(t *testing.T) {
 	if !resp1.Diagnostics.HasError() {
 		t.Fatal("expected error on Create when workspace_id is null")
 	}
+	detail := resp1.Diagnostics.Errors()[0].Detail()
+	if !strings.Contains(detail, "prisma-airs_workspace.<name>.scope_name") || strings.Contains(detail, "prisma-airs_workspace.<name>.id") {
+		t.Fatalf("expected RequireWorkspaceIDOnCreate diagnostic to recommend scope_name (not workspace UUID), got: %q", detail)
+	}
 
 	// 2. Create with unknown workspace_id (referencing prisma-airs_workspace.x.id) -> allowed.
 	var resp2 resource.ModifyPlanResponse

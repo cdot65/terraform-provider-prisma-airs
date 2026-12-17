@@ -46,6 +46,9 @@ terraform import prisma-airs_supply_chain_model_security_group.ml_models <uuid>
 
 Model Security entitlement is required. Changing `source_type` plans replacement; `name` and `description` update in place, and an explicit empty description clears the observed value. Destroy tombstones the group. Tombstoned groups are removed from state on refresh and rejected during import.
 
+**Upstream companion Supply Chain Security Group behavior**
+Creating a standalone group via `/v1/security-groups` causes the Prisma AIRS backend to automatically create a companion wrapper Supply Chain Security Group (SCSG) containing both the `MODEL` child group and an auto-attached `SKILL` child group. Destroying `prisma-airs_supply_chain_model_security_group` tombstones only the `MODEL` child group, leaving the companion wrapper SCSG active with its `SKILL` child. For greenfield deployments that want unified, orphan-free lifecycle management across models and skills, prefer [`prisma-airs_supply_chain_group`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/supply-chain-group/).
+
 ## Complete schema
 
 See the [exact schema reference](https://cdot65.github.io/terraform-provider-prisma-airs/reference/generated/prisma-airs_supply_chain_model_security_group/) for all attributes, types, and presence flags.

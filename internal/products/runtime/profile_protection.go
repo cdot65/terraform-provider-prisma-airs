@@ -300,6 +300,48 @@ func confidenceFromSDK(m *airsruntime.SeverityByConfidence) *SeverityByConfidenc
 	}
 	return &SeverityByConfidenceModel{High: sdkString(m.High, m.FieldPresence("high")), Moderate: sdkString(m.Moderate, m.FieldPresence("moderate"))}
 }
+func ensureDirectionalBlocksForCreate(policy *airsruntime.ProfilePolicy) {
+	if policy == nil {
+		return
+	}
+	for i := range policy.AiSecurityProfiles {
+		ctc := policy.AiSecurityProfiles[i].ContentTypeConfigurations
+		if ctc == nil {
+			continue
+		}
+		if ctc.Prompt == nil {
+			ctc.Prompt = &airsruntime.ProtectionConfiguration{}
+		}
+		if ctc.Response == nil {
+			ctc.Response = &airsruntime.ProtectionConfiguration{}
+		}
+		if ctc.ToolCall == nil {
+			ctc.ToolCall = &airsruntime.ProtectionConfiguration{}
+		}
+		if ctc.ToolResponse == nil {
+			ctc.ToolResponse = &airsruntime.ProtectionConfiguration{}
+		}
+	}
+}
+func isEmptyProtection(mc *airsruntime.ProtectionConfiguration) bool {
+	if mc == nil {
+		return true
+	}
+	return mc.DataProtection == nil &&
+		mc.AppProtection == nil &&
+		len(mc.ModelProtection) == 0 &&
+		len(mc.AgentProtection) == 0 &&
+		len(mc.Extensions) == 0
+}
+func directionFromSDK(ctx context.Context, m *airsruntime.ProtectionConfiguration, prior *ProtectionModel, diags *diag.Diagnostics) *ProtectionModel {
+	if m == nil {
+		return nil
+	}
+	if prior == nil && isEmptyProtection(m) {
+		return nil
+	}
+	return protectionFromSDK(ctx, m, prior, diags)
+}
 func directionsToSDK(ctx context.Context, m *ContentTypeConfigurationsModel, diags *diag.Diagnostics) *airsruntime.ContentTypeConfigurations {
 	if m == nil {
 		return nil
@@ -317,8 +359,8 @@ func directionsFromSDK(ctx context.Context, m *airsruntime.ContentTypeConfigurat
 		prior = &ContentTypeConfigurationsModel{}
 	}
 	return &ContentTypeConfigurationsModel{
-		Prompt: protectionFromSDK(ctx, m.Prompt, prior.Prompt, diags), Response: protectionFromSDK(ctx, m.Response, prior.Response, diags),
-		ToolCall: protectionFromSDK(ctx, m.ToolCall, prior.ToolCall, diags), ToolResponse: protectionFromSDK(ctx, m.ToolResponse, prior.ToolResponse, diags),
+		Prompt: directionFromSDK(ctx, m.Prompt, prior.Prompt, diags), Response: directionFromSDK(ctx, m.Response, prior.Response, diags),
+		ToolCall: directionFromSDK(ctx, m.ToolCall, prior.ToolCall, diags), ToolResponse: directionFromSDK(ctx, m.ToolResponse, prior.ToolResponse, diags),
 	}
 }
 func priorProfile(prior []AiSecurityProfileModel, profile airsruntime.AiSecurityProfileConfig) *AiSecurityProfileModel {

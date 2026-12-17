@@ -86,6 +86,7 @@ func Definition() product.Definition {
 func supplyChainDataSources() []product.DataSource {
 	entries := []product.DataSource{
 		{New: NewSupplyChainGroupsDataSource, Guide: "data-sources/supply-chain-groups"},
+		{New: NewSupplyChainGroupRuleInstancesDataSource, Guide: "data-sources/supply-chain-group-rule-instances"},
 		{New: NewSupplyChainArtifactOverridesDataSource, Guide: "data-sources/supply-chain-artifact-overrides"},
 		{New: NewSupplyChainArtifactsDataSource, Guide: "data-sources/supply-chain-artifacts"},
 		{New: NewSupplyChainArtifactScansDataSource, Guide: "data-sources/supply-chain-artifact-scans"},
