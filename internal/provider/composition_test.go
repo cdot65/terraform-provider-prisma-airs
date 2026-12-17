@@ -10,11 +10,13 @@ import (
 	"testing"
 
 	"github.com/cdot65/prisma-airs-go/aisec/agentguard"
+	gw "github.com/cdot65/prisma-airs-go/aisec/gateway"
 	"github.com/cdot65/prisma-airs-go/aisec/modelsecurity"
 	"github.com/cdot65/prisma-airs-go/aisec/redteam"
 	airsruntime "github.com/cdot65/prisma-airs-go/aisec/runtime"
 	"github.com/cdot65/prisma-airs-provider/internal/product"
 	"github.com/cdot65/prisma-airs-provider/internal/products"
+	"github.com/cdot65/prisma-airs-provider/internal/products/platform"
 	"github.com/cdot65/prisma-airs-provider/internal/products/supplychain"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -100,7 +102,13 @@ func TestProductCatalogMatchesProtocolSchema(t *testing.T) {
 			t.Fatal(diagnostic.Detail)
 		}
 	}
-	wantLabels := map[string]string{"runtime": "AI Runtime Security", "red_team": "AI Red Teaming", "gateway": "AI Gateway", "supply_chain": "AI Supply Chain Security"}
+	wantLabels := map[string]string{
+		"platform":     "Platform & Workspaces",
+		"runtime":      "AI Runtime Security",
+		"red_team":     "AI Red Teaming",
+		"gateway":      "AI Gateway",
+		"supply_chain": "AI Supply Chain Security",
+	}
 	resources := map[string]bool{}
 	sources := map[string]bool{}
 	for _, definition := range products.All() {
@@ -125,8 +133,16 @@ func TestProductCatalogMatchesProtocolSchema(t *testing.T) {
 			sources[entry.Name] = true
 		}
 	}
-	if len(wantLabels) != 0 || len(resources) != 27 || len(sources) != 30 || len(response.ResourceSchemas) != len(resources) || len(response.DataSourceSchemas) != len(sources) {
-		t.Fatal("catalog has missing or unclassified types")
+	if len(wantLabels) != 0 || len(resources) != 28 || len(sources) != 32 || len(response.ResourceSchemas) != len(resources) || len(response.DataSourceSchemas) != len(sources) {
+		t.Fatalf("catalog has missing or unclassified types: wantLabels=%v resources=%d sources=%d", wantLabels, len(resources), len(sources))
+	}
+	if !response.ResourceSchemas["prisma-airs_gateway_workspace"].Block.Deprecated {
+		t.Error("prisma-airs_gateway_workspace must be marked deprecated in favor of prisma-airs_workspace")
+	}
+	for _, dsName := range []string{"prisma-airs_gateway_workspace", "prisma-airs_gateway_workspaces"} {
+		if !response.DataSourceSchemas[dsName].Block.Deprecated {
+			t.Errorf("%s must be marked deprecated in favor of parent workspace data sources", dsName)
+		}
 	}
 	if len(response.Provider.Block.Attributes) != 6 || len(response.Provider.Block.BlockTypes) != 4 {
 		t.Fatalf("expected 6 shared provider attributes and 4 product blocks, got %d attrs and %d blocks", len(response.Provider.Block.Attributes), len(response.Provider.Block.BlockTypes))
@@ -173,22 +189,55 @@ func TestProductEndpointAndCredentialRouting(t *testing.T) {
 						_, _ = w.Write([]byte(`{"access_token":"fixture-token","token_type":"Bearer","expires_in":3600}`))
 						return
 					}
+					if label == "workspace-service" && r.Header.Get("x-tsg-id") != "" {
+						t.Error("Workspace Service must omit x-tsg-id header")
+					}
+					if label == "iam" && r.Header.Get("x-tsg-id") != "fixture-tsg" {
+						t.Error("IAM shared TSG header missing")
+					}
 					if strings.HasPrefix(label, "gateway-") && r.Header.Get("x-tsg-id") != "fixture-tsg" {
 						t.Error("Gateway shared TSG header missing")
 					}
 					if r.Header.Get("Authorization") != "Bearer fixture-token" {
 						t.Error("token not used")
 					}
-					_, _ = w.Write([]byte(`{"items":[],"data":[]}`))
+					if label == "workspace-service" {
+						_, _ = w.Write([]byte(`{"workspaces":[],"total_count":0,"limit":20,"offset":0}`))
+						return
+					}
+					_, _ = w.Write([]byte(`{"count":0,"items":[],"data":[]}`))
 				}
 			}
 			servers := map[string]*httptest.Server{}
-			for _, label := range []string{"token", "runtime", "red-data", "red-mgmt", "supply-data", "supply-mgmt", "gateway-data", "gateway-admin"} {
+			for _, label := range []string{"token", "workspace-service", "iam", "runtime", "red-data", "red-mgmt", "supply-data", "supply-mgmt", "gateway-data", "gateway-admin"} {
 				servers[label] = httptest.NewServer(handler(label))
 				t.Cleanup(servers[label].Close)
 			}
-			values := map[string]string{"client_id": "fixture-client", "client_secret": "fixture-secret", "tsg_id": "fixture-tsg", "token_endpoint": servers["token"].URL}
-			envs := map[string]string{"PANW_MGMT_CLIENT_ID": values["client_id"], "PANW_MGMT_CLIENT_SECRET": values["client_secret"], "PANW_MGMT_TSG_ID": values["tsg_id"], "PANW_MGMT_TOKEN_ENDPOINT": values["token_endpoint"], "PANW_MGMT_ENDPOINT": servers["runtime"].URL, "PANW_RED_TEAM_DATA_ENDPOINT": servers["red-data"].URL, "PANW_RED_TEAM_MGMT_ENDPOINT": servers["red-mgmt"].URL, "PANW_MODEL_SEC_DATA_ENDPOINT": servers["supply-data"].URL, "PANW_MODEL_SEC_MGMT_ENDPOINT": servers["supply-mgmt"].URL, "PANW_AI_GW_DATA_ENDPOINT": servers["gateway-data"].URL, "PANW_AI_GW_ADMIN_ENDPOINT": servers["gateway-admin"].URL, "PANW_SKILL_SCANNING_DATA_ENDPOINT": servers["supply-data"].URL, "PANW_SKILL_SCANNING_MGMT_ENDPOINT": servers["supply-mgmt"].URL}
+			values := map[string]string{
+				"client_id":                  "fixture-client",
+				"client_secret":              "fixture-secret",
+				"tsg_id":                     "fixture-tsg",
+				"token_endpoint":             servers["token"].URL,
+				"workspace_service_endpoint": servers["workspace-service"].URL,
+				"iam_endpoint":               servers["iam"].URL,
+			}
+			envs := map[string]string{
+				"PANW_MGMT_CLIENT_ID":               values["client_id"],
+				"PANW_MGMT_CLIENT_SECRET":           values["client_secret"],
+				"PANW_MGMT_TSG_ID":                  values["tsg_id"],
+				"PANW_MGMT_TOKEN_ENDPOINT":          values["token_endpoint"],
+				"PANW_WORKSPACE_SERVICE_ENDPOINT":   servers["workspace-service"].URL,
+				"PANW_IAM_ENDPOINT":                 servers["iam"].URL,
+				"PANW_MGMT_ENDPOINT":                servers["runtime"].URL,
+				"PANW_RED_TEAM_DATA_ENDPOINT":       servers["red-data"].URL,
+				"PANW_RED_TEAM_MGMT_ENDPOINT":       servers["red-mgmt"].URL,
+				"PANW_MODEL_SEC_DATA_ENDPOINT":      servers["supply-data"].URL,
+				"PANW_MODEL_SEC_MGMT_ENDPOINT":      servers["supply-mgmt"].URL,
+				"PANW_AI_GW_DATA_ENDPOINT":          servers["gateway-data"].URL,
+				"PANW_AI_GW_ADMIN_ENDPOINT":         servers["gateway-admin"].URL,
+				"PANW_SKILL_SCANNING_DATA_ENDPOINT": servers["supply-data"].URL,
+				"PANW_SKILL_SCANNING_MGMT_ENDPOINT": servers["supply-mgmt"].URL,
+			}
 			for key, value := range envs {
 				if explicit {
 					t.Setenv(key, "wrong-environment-value")
@@ -214,6 +263,13 @@ func TestProductEndpointAndCredentialRouting(t *testing.T) {
 			}
 			data := configured.ResourceData.(product.Data)
 			ctx := context.Background()
+			plat := data["platform"].(*platform.Client)
+			if _, err := plat.Workspaces.List(ctx, gw.WorkspaceServiceListOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := plat.IAM.Scopes.List(ctx); err != nil {
+				t.Fatal(err)
+			}
 			runtime := data["runtime"].(*airsruntime.Client)
 			red := data["red_team"].(*redteam.Client)
 			supply := data["supply_chain"].(*supplychain.Clients).Models
@@ -278,7 +334,7 @@ func TestProductEndpointAndCredentialRouting(t *testing.T) {
 					}
 				}
 			}
-			for _, label := range []string{"token", "runtime", "red-data", "red-mgmt", "supply-data", "supply-mgmt", "gateway-data", "gateway-admin"} {
+			for _, label := range []string{"token", "workspace-service", "iam", "runtime", "red-data", "red-mgmt", "supply-data", "supply-mgmt", "gateway-data", "gateway-admin"} {
 				if requests[label] == 0 {
 					t.Errorf("endpoint %s not reached", label)
 				}
