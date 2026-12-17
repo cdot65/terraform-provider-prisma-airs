@@ -28,12 +28,16 @@ func Definition() product.Definition {
 			{Name: "skill_scanning_mgmt_endpoint", Environment: "PANW_SKILL_SCANNING_MGMT_ENDPOINT", Description: "Skill Scanning management base URL, including its product prefix."},
 		},
 		Resources: []product.Resource{
+			{New: NewSupplyChainGroupResource, Guide: "resources/supply-chain-group"},
+			{New: NewSupplyChainGroupRuleResource, Guide: "resources/supply-chain-group-rule"},
+			{New: NewSupplyChainModelSecurityGroupResource, Guide: "resources/supply-chain-model-security-group"},
+			{New: NewSupplyChainArtifactOverrideResource, Guide: "resources/supply-chain-artifact-override"},
 			{New: NewModelSecurityGroupResource, Guide: "resources/model-security-group"},
 			{New: NewSkillScanningInstanceResource, Guide: "resources/skill-scanning-instance"},
 			{New: NewSkillScanningRuleResource, Guide: "resources/skill-scanning-rule"},
 			{New: NewSkillScanningOverrideResource, Guide: "resources/skill-scanning-override"},
 		},
-		DataSources: skillDataSources(),
+		DataSources: supplyChainDataSources(),
 		Configure: func(c product.Credentials, endpoints map[string]string) (any, error) {
 			models, err := modelsecurity.NewClient(modelsecurity.Opts{
 				ClientID:                c.ClientID,
@@ -77,6 +81,16 @@ func Definition() product.Definition {
 			return clients, nil
 		},
 	}
+}
+
+func supplyChainDataSources() []product.DataSource {
+	entries := []product.DataSource{
+		{New: NewSupplyChainGroupsDataSource, Guide: "data-sources/supply-chain-groups"},
+		{New: NewSupplyChainArtifactOverridesDataSource, Guide: "data-sources/supply-chain-artifact-overrides"},
+		{New: NewSupplyChainArtifactsDataSource, Guide: "data-sources/supply-chain-artifacts"},
+		{New: NewSupplyChainArtifactScansDataSource, Guide: "data-sources/supply-chain-artifact-scans"},
+	}
+	return append(entries, skillDataSources()...)
 }
 
 func getModelSecClient(data any) (*modelsecurity.Client, diag.Diagnostics) {

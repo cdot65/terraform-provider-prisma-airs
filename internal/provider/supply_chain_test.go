@@ -331,16 +331,18 @@ func TestSupplyChainUnifiedGroupsRulesOverridesAndDataSourcesCLI(t *testing.T) {
 			if ops, ok := b["operations"].([]any); ok {
 				for _, raw := range ops {
 					op := raw.(map[string]any)
-					if op["operation"] == "CREATE" {
+					switch op["operation"] {
+					case "CREATE":
 						payload := op["payload"].(map[string]any)
 						if op["artifact_type"] == "MODEL" {
 							modelChildren = append(modelChildren, map[string]any{
 								"artifact_sg_uuid": modelChildS3, "artifact_type": "MODEL", "source_type": payload["source_type"], "state": "ACTIVE", "enabled_rule_count": 4, "version": 1,
 							})
 						}
-					} else if op["operation"] == "DELETE" {
+					case "DELETE":
 						uid, _ := op["artifact_sg_uuid"].(string)
-						if op["artifact_type"] == "MODEL" {
+						switch op["artifact_type"] {
+						case "MODEL":
 							kept := []map[string]any{}
 							for _, c := range modelChildren {
 								if c["artifact_sg_uuid"] != uid {
@@ -348,7 +350,7 @@ func TestSupplyChainUnifiedGroupsRulesOverridesAndDataSourcesCLI(t *testing.T) {
 								}
 							}
 							modelChildren = kept
-						} else if op["artifact_type"] == "SKILL" {
+						case "SKILL":
 							skillChildren = []map[string]any{}
 						}
 					}

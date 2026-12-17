@@ -138,7 +138,8 @@ func TestSupplyChainGroupValidateAndCRUD(t *testing.T) {
 					switch op["operation"] {
 					case "CREATE":
 						payload := op["payload"].(map[string]any)
-						if op["artifact_type"] == "MODEL" {
+						switch op["artifact_type"] {
+						case "MODEL":
 							modelChildren = append(modelChildren, map[string]any{
 								"artifact_sg_uuid":   modelChildS3,
 								"artifact_type":      "MODEL",
@@ -147,7 +148,7 @@ func TestSupplyChainGroupValidateAndCRUD(t *testing.T) {
 								"enabled_rule_count": 4,
 								"version":            1,
 							})
-						} else if op["artifact_type"] == "SKILL" {
+						case "SKILL":
 							skillChildren = append(skillChildren, map[string]any{
 								"artifact_sg_uuid":   skillChild,
 								"artifact_type":      "SKILL",
@@ -159,7 +160,8 @@ func TestSupplyChainGroupValidateAndCRUD(t *testing.T) {
 						}
 					case "DELETE":
 						targetUUID, _ := op["artifact_sg_uuid"].(string)
-						if op["artifact_type"] == "MODEL" {
+						switch op["artifact_type"] {
+						case "MODEL":
 							kept := []map[string]any{}
 							for _, c := range modelChildren {
 								if c["artifact_sg_uuid"] != targetUUID {
@@ -167,7 +169,7 @@ func TestSupplyChainGroupValidateAndCRUD(t *testing.T) {
 								}
 							}
 							modelChildren = kept
-						} else if op["artifact_type"] == "SKILL" {
+						case "SKILL":
 							skillChildren = []map[string]any{}
 						}
 					}
@@ -194,10 +196,11 @@ func TestSupplyChainGroupValidateAndCRUD(t *testing.T) {
 
 	// ValidateConfig must reject empty children.
 	emptyModel := SupplyChainGroupResourceModel{
-		Name:               types.StringValue("empty"),
-		Description:        types.StringValue(""),
-		ModelSecurityGroup: []SupplyChainModelChildInput{},
-		SkillSecurityGroup: []SupplyChainSkillChildInput{},
+		Name:                   types.StringValue("empty"),
+		Description:            types.StringValue(""),
+		ArtifactSecurityGroups: types.ListNull(artifactChildObjectType()),
+		ModelSecurityGroup:     []SupplyChainModelChildInput{},
+		SkillSecurityGroup:     []SupplyChainSkillChildInput{},
 	}
 	emptyState := tfsdk.State{Schema: sr.Schema}
 	if d := emptyState.Set(ctx, emptyModel); d.HasError() {
@@ -212,8 +215,9 @@ func TestSupplyChainGroupValidateAndCRUD(t *testing.T) {
 	// Error redaction check on upstream 500.
 	failNextCreateWithSecret = true
 	planModel := SupplyChainGroupResourceModel{
-		Name:        types.StringValue("prod-scsg"),
-		Description: types.StringValue("initial"),
+		Name:                   types.StringValue("prod-scsg"),
+		Description:            types.StringValue("initial"),
+		ArtifactSecurityGroups: types.ListUnknown(artifactChildObjectType()),
 		ModelSecurityGroup: []SupplyChainModelChildInput{
 			{SourceType: types.StringValue("HUGGING_FACE")},
 		},
@@ -246,7 +250,7 @@ func TestSupplyChainGroupValidateAndCRUD(t *testing.T) {
 	if d := createResp.State.Get(ctx, &created); d.HasError() {
 		t.Fatal(d)
 	}
-	if created.UUID.ValueString() != scsgUUID || len(created.ArtifactSecurityGroups) != 2 {
+	if created.UUID.ValueString() != scsgUUID || len(created.ArtifactSecurityGroups.Elements()) != 2 {
 		t.Fatalf("unexpected created state: %+v", created)
 	}
 
