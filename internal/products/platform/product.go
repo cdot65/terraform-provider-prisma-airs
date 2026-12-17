@@ -62,10 +62,12 @@ func Definition() product.Definition {
 		},
 		Resources: []product.Resource{
 			{New: func() resource.Resource { return &workspaceResource{} }, Guide: "resources/workspace"},
+			{New: func() resource.Resource { return &iamAccessPolicyResource{} }, Guide: "resources/iam-access-policy"},
 		},
 		DataSources: []product.DataSource{
 			{New: func() datasource.DataSource { return &workspaceDataSource{} }, Guide: "data-sources/workspace"},
 			{New: func() datasource.DataSource { return &workspacesDataSource{} }, Guide: "data-sources/workspaces"},
+			{New: func() datasource.DataSource { return &iamAccessPoliciesDataSource{} }, Guide: "data-sources/iam-access-policies"},
 		},
 	}
 }

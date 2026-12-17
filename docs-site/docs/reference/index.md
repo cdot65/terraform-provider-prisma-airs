@@ -12,8 +12,10 @@ See [provider configuration](provider-configuration.md), [environment variables]
 | Terraform type | Kind | Guide | Schema |
 | --- | --- | --- | --- |
 | `prisma-airs_workspace` | Resource | [Lifecycle](../resources/workspace.md) | [Attributes](generated/prisma-airs_workspace.md) |
+| `prisma-airs_iam_access_policy` | Resource | [Lifecycle](../resources/iam-access-policy.md) | [Attributes](generated/prisma-airs_iam_access_policy.md) |
 | `prisma-airs_workspace` | Data source | [Lifecycle](../data-sources/workspace.md) | [Attributes](generated/data-source-prisma-airs_workspace.md) |
 | `prisma-airs_workspaces` | Data source | [Lifecycle](../data-sources/workspaces.md) | [Attributes](generated/prisma-airs_workspaces.md) |
+| `prisma-airs_iam_access_policies` | Data source | [Lifecycle](../data-sources/iam-access-policies.md) | [Attributes](generated/prisma-airs_iam_access_policies.md) |
 
 ## AI Runtime Security
 
