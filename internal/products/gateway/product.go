@@ -11,9 +11,27 @@ import (
 
 func Definition() product.Definition {
 	d := product.Definition{ID: "gateway", Label: "AI Gateway", Implemented: true,
-		Endpoints: []product.Endpoint{{Name: "data_endpoint", Environment: "PANW_AI_GW_DATA_ENDPOINT", Description: "Gateway data-plane management endpoint override."}, {Name: "admin_endpoint", Environment: "PANW_AI_GW_ADMIN_ENDPOINT", Description: "Gateway admin-plane management endpoint override."}, {Name: "iam_endpoint", Environment: "PANW_IAM_ENDPOINT", Description: "SCM IAM endpoint override for workspace scope orchestration."}},
+		Endpoints: []product.Endpoint{
+			{Name: "data_endpoint", Environment: "PANW_AI_GW_DATA_ENDPOINT", Description: "Gateway data-plane management endpoint override."},
+			{Name: "admin_endpoint", Environment: "PANW_AI_GW_ADMIN_ENDPOINT", Description: "Gateway admin-plane management endpoint override."},
+			{Name: "iam_endpoint", Environment: "PANW_IAM_ENDPOINT", Description: "Deprecated SCM IAM endpoint override for workspace scope orchestration. Prefer top-level iam_endpoint.", Deprecated: "Use top-level iam_endpoint or PANW_IAM_ENDPOINT instead."},
+		},
 		Configure: func(c product.Credentials, endpoints map[string]string) (any, error) {
-			sdk, e := gw.NewClient(gw.Opts{ClientID: c.ClientID, ClientSecret: c.ClientSecret, TsgID: c.TsgID, TokenEndpoint: c.TokenEndpoint, DataEndpoint: endpoints["data_endpoint"], AdminEndpoint: endpoints["admin_endpoint"], IAMEndpoint: endpoints["iam_endpoint"]})
+			iamEndpoint := endpoints["iam_endpoint"]
+			if iamEndpoint == "" {
+				iamEndpoint = c.IAMEndpoint
+			}
+			sdk, e := gw.NewClient(gw.Opts{
+				ClientID:                 c.ClientID,
+				ClientSecret:             c.ClientSecret,
+				TsgID:                    c.TsgID,
+				TokenEndpoint:            c.TokenEndpoint,
+				DataEndpoint:             endpoints["data_endpoint"],
+				AdminEndpoint:            endpoints["admin_endpoint"],
+				IAMEndpoint:              iamEndpoint,
+				WorkspaceServiceEndpoint: c.WorkspaceServiceEndpoint,
+				WithoutResponseDefaults:  true,
+			})
 			if e != nil {
 				return nil, e
 			}

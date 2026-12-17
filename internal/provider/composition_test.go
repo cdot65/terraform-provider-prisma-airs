@@ -27,7 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-func configureFixture(t *testing.T, values map[string]string, endpoints map[string]map[string]string) provider.ConfigureResponse {
+func configureFixtureRaw(t *testing.T, values map[string]string, endpoints map[string]map[string]string) provider.ConfigureResponse {
 	t.Helper()
 	ctx := context.Background()
 	p := New("test")()
@@ -35,7 +35,7 @@ func configureFixture(t *testing.T, values map[string]string, endpoints map[stri
 	p.Schema(ctx, provider.SchemaRequest{}, &schema)
 	blocks := map[string]types.Object{}
 	for _, definition := range products.All() {
-		if !definition.Implemented {
+		if !definition.Implemented || len(definition.Endpoints) == 0 {
 			continue
 		}
 		attrs := map[string]attr.Type{}
@@ -58,13 +58,30 @@ func configureFixture(t *testing.T, values map[string]string, endpoints map[stri
 		}
 		return types.StringNull()
 	}
-	model := PrismaAIRSProviderModel{ClientID: stringValue("client_id"), ClientSecret: stringValue("client_secret"), TsgID: stringValue("tsg_id"), TokenEndpoint: stringValue("token_endpoint"), Runtime: blocks["runtime"], RedTeam: blocks["red_team"], SupplyChain: blocks["supply_chain"], Gateway: blocks["gateway"]}
+	model := PrismaAIRSProviderModel{
+		ClientID:                 stringValue("client_id"),
+		ClientSecret:             stringValue("client_secret"),
+		TsgID:                    stringValue("tsg_id"),
+		TokenEndpoint:            stringValue("token_endpoint"),
+		WorkspaceServiceEndpoint: stringValue("workspace_service_endpoint"),
+		IAMEndpoint:              stringValue("iam_endpoint"),
+		Runtime:                  blocks["runtime"],
+		RedTeam:                  blocks["red_team"],
+		SupplyChain:              blocks["supply_chain"],
+		Gateway:                  blocks["gateway"],
+	}
 	state := tfsdk.State{Schema: schema.Schema}
 	if diagnostics := state.Set(ctx, model); diagnostics.HasError() {
 		t.Fatal(diagnostics)
 	}
 	var response provider.ConfigureResponse
 	p.Configure(ctx, provider.ConfigureRequest{Config: tfsdk.Config{Schema: schema.Schema, Raw: state.Raw}}, &response)
+	return response
+}
+
+func configureFixture(t *testing.T, values map[string]string, endpoints map[string]map[string]string) provider.ConfigureResponse {
+	t.Helper()
+	response := configureFixtureRaw(t, values, endpoints)
 	if response.Diagnostics.HasError() {
 		t.Fatal(response.Diagnostics)
 	}
@@ -96,13 +113,13 @@ func TestProductCatalogMatchesProtocolSchema(t *testing.T) {
 			t.Error("unimplemented product accepts functionality")
 		}
 		for _, entry := range metadata.Resources {
-			if resources[entry.Name] || response.ResourceSchemas[entry.Name] == nil || !strings.HasPrefix(entry.Name, "prisma-airs_"+definition.ID+"_") {
+			if resources[entry.Name] || response.ResourceSchemas[entry.Name] == nil || !strings.HasPrefix(entry.Name, definition.TypePrefix("prisma-airs")) {
 				t.Errorf("invalid ownership: %s", entry.Name)
 			}
 			resources[entry.Name] = true
 		}
 		for _, entry := range metadata.DataSources {
-			if sources[entry.Name] || response.DataSourceSchemas[entry.Name] == nil || !strings.HasPrefix(entry.Name, "prisma-airs_"+definition.ID+"_") {
+			if sources[entry.Name] || response.DataSourceSchemas[entry.Name] == nil || !strings.HasPrefix(entry.Name, definition.TypePrefix("prisma-airs")) {
 				t.Errorf("invalid ownership: %s", entry.Name)
 			}
 			sources[entry.Name] = true
@@ -111,8 +128,8 @@ func TestProductCatalogMatchesProtocolSchema(t *testing.T) {
 	if len(wantLabels) != 0 || len(resources) != 27 || len(sources) != 30 || len(response.ResourceSchemas) != len(resources) || len(response.DataSourceSchemas) != len(sources) {
 		t.Fatal("catalog has missing or unclassified types")
 	}
-	if len(response.Provider.Block.Attributes) != 4 || len(response.Provider.Block.BlockTypes) != 4 {
-		t.Fatal("expected shared credentials and four implemented product blocks")
+	if len(response.Provider.Block.Attributes) != 6 || len(response.Provider.Block.BlockTypes) != 4 {
+		t.Fatalf("expected 6 shared provider attributes and 4 product blocks, got %d attrs and %d blocks", len(response.Provider.Block.Attributes), len(response.Provider.Block.BlockTypes))
 	}
 	for _, attribute := range response.Provider.Block.Attributes {
 		if attribute.Name == "client_secret" && !attribute.Sensitive {
@@ -120,8 +137,15 @@ func TestProductCatalogMatchesProtocolSchema(t *testing.T) {
 		}
 	}
 	for _, block := range response.Provider.Block.BlockTypes {
-		if block.TypeName == "gateway" && len(block.Block.Attributes) != 3 {
-			t.Error("Gateway requires data, admin and IAM endpoint settings")
+		if block.TypeName == "gateway" {
+			if len(block.Block.Attributes) != 3 {
+				t.Error("Gateway requires data, admin and deprecated IAM endpoint settings")
+			}
+			for _, attr := range block.Block.Attributes {
+				if attr.Name == "iam_endpoint" && !attr.Deprecated {
+					t.Error("gateway.iam_endpoint must be marked deprecated in favor of top-level iam_endpoint")
+				}
+			}
 		}
 	}
 }
@@ -355,8 +379,122 @@ func TestImplementedProductsHaveConfigurationModels(t *testing.T) {
 		fields[model.Field(i).Tag.Get("tfsdk")] = true
 	}
 	for _, definition := range products.All() {
-		if definition.Implemented && !fields[definition.ID] {
+		if definition.Implemented && len(definition.Endpoints) > 0 && !fields[definition.ID] {
 			t.Errorf("missing configuration model for %s", definition.ID)
 		}
+	}
+}
+
+func TestParentIAMEndpointPrecedenceAndConflict(t *testing.T) {
+	base := map[string]string{
+		"client_id":      "fixture-client",
+		"client_secret":  "fixture-secret",
+		"tsg_id":         "fixture-tsg",
+		"token_endpoint": "http://127.0.0.1:1/token",
+	}
+
+	// Conflicting explicit top-level iam_endpoint and gateway.iam_endpoint must fail fast.
+	conflictValues := map[string]string{
+		"client_id":      base["client_id"],
+		"client_secret":  base["client_secret"],
+		"tsg_id":         base["tsg_id"],
+		"token_endpoint": base["token_endpoint"],
+		"iam_endpoint":   "https://iam-top.example.com",
+	}
+	resp := configureFixtureRaw(t, conflictValues, map[string]map[string]string{
+		"gateway": {"iam_endpoint": "https://iam-gw.example.com"},
+	})
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("expected error when both iam_endpoint and gateway.iam_endpoint are configured with different values")
+	}
+
+	// Matching values or legacy gateway.iam_endpoint alone must succeed without error.
+	sameResp := configureFixtureRaw(t, conflictValues, map[string]map[string]string{
+		"gateway": {"iam_endpoint": "https://iam-top.example.com"},
+	})
+	if sameResp.Diagnostics.HasError() {
+		t.Fatalf("matching iam_endpoint and gateway.iam_endpoint should succeed: %v", sameResp.Diagnostics)
+	}
+
+	// Legacy gateway.iam_endpoint fallback must still route IAM calls cleanly.
+	var iamHits int
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`))
+	}))
+	t.Cleanup(tokenSrv.Close)
+	adminSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"ws-1","name":"App","slug":"app","scope_name":"s1","description":null,"icon":null,"defaults":null,"usage_limits":null,"rate_limits":null,"status":"active","is_default":0,"organisation_id":"fixture-tsg","created_at":"2026-01-01T00:00:00Z","last_updated_at":"2026-01-01T00:00:00Z"}`))
+	}))
+	t.Cleanup(adminSrv.Close)
+	iamSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		iamHits++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"name":"s1","description":"","resources":[],"tsg_id":"fixture-tsg","id":"s1:fixture-tsg"}`))
+	}))
+	t.Cleanup(iamSrv.Close)
+
+	invokeGatewayWorkspaceImport := func(configured provider.ConfigureResponse) {
+		t.Helper()
+		ctx := context.Background()
+		for _, def := range products.All() {
+			if def.ID != "gateway" {
+				continue
+			}
+			for _, entry := range def.Resources {
+				res := entry.New()
+				var meta resource.MetadataResponse
+				res.Metadata(ctx, resource.MetadataRequest{ProviderTypeName: "prisma-airs"}, &meta)
+				if meta.TypeName != "prisma-airs_gateway_workspace" {
+					continue
+				}
+				var sr resource.SchemaResponse
+				res.Schema(ctx, resource.SchemaRequest{}, &sr)
+				var cr resource.ConfigureResponse
+				res.(resource.ResourceWithConfigure).Configure(ctx, resource.ConfigureRequest{ProviderData: configured.ResourceData}, &cr)
+				if cr.Diagnostics.HasError() {
+					t.Fatal(cr.Diagnostics)
+				}
+				imp := resource.ImportStateResponse{State: tfsdk.State{Schema: sr.Schema}}
+				res.(resource.ResourceWithImportState).ImportState(ctx, resource.ImportStateRequest{ID: "ws-1/s1"}, &imp)
+				if imp.Diagnostics.HasError() {
+					t.Fatal(imp.Diagnostics)
+				}
+				return
+			}
+		}
+		t.Fatal("gateway_workspace resource not found")
+	}
+
+	t.Setenv("PANW_IAM_ENDPOINT", "http://127.0.0.1:1")
+	fallbackValues := map[string]string{
+		"client_id":      base["client_id"],
+		"client_secret":  base["client_secret"],
+		"tsg_id":         base["tsg_id"],
+		"token_endpoint": tokenSrv.URL,
+	}
+	configured := configureFixture(t, fallbackValues, map[string]map[string]string{
+		"gateway": {"admin_endpoint": adminSrv.URL, "iam_endpoint": iamSrv.URL},
+	})
+	invokeGatewayWorkspaceImport(configured)
+	if iamHits != 1 {
+		t.Fatalf("expected legacy gateway.iam_endpoint fallback to hit IAM mock once, got %d", iamHits)
+	}
+
+	// Top-level iam_endpoint must override PANW_IAM_ENDPOINT and route IAM calls cleanly.
+	topValues := map[string]string{
+		"client_id":      base["client_id"],
+		"client_secret":  base["client_secret"],
+		"tsg_id":         base["tsg_id"],
+		"token_endpoint": tokenSrv.URL,
+		"iam_endpoint":   iamSrv.URL,
+	}
+	configuredTop := configureFixture(t, topValues, map[string]map[string]string{
+		"gateway": {"admin_endpoint": adminSrv.URL},
+	})
+	invokeGatewayWorkspaceImport(configuredTop)
+	if iamHits != 2 {
+		t.Fatalf("expected top-level iam_endpoint to hit IAM mock, got %d total hits", iamHits)
 	}
 }

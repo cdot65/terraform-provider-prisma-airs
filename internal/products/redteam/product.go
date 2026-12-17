@@ -20,8 +20,15 @@ func Definition() product.Definition {
 		},
 		DataSources: []product.DataSource{{New: NewAdapterDataSource, Guide: "data-sources/red-team-adapter"}, {New: NewAdaptersDataSource, Guide: "data-sources/red-team-adapters"}},
 		Configure: func(c product.Credentials, endpoints map[string]string) (any, error) {
-			return redteam.NewClient(redteam.Opts{ClientID: c.ClientID, ClientSecret: c.ClientSecret, TsgID: c.TsgID,
-				TokenEndpoint: c.TokenEndpoint, DataEndpoint: endpoints["data_endpoint"], MgmtEndpoint: endpoints["mgmt_endpoint"]})
+			return redteam.NewClient(redteam.Opts{
+				ClientID:                c.ClientID,
+				ClientSecret:            c.ClientSecret,
+				TsgID:                   c.TsgID,
+				TokenEndpoint:           c.TokenEndpoint,
+				DataEndpoint:            endpoints["data_endpoint"],
+				MgmtEndpoint:            endpoints["mgmt_endpoint"],
+				WithoutResponseDefaults: true,
+			})
 		},
 	}
 }

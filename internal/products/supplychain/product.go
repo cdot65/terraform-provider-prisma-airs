@@ -35,8 +35,15 @@ func Definition() product.Definition {
 		},
 		DataSources: skillDataSources(),
 		Configure: func(c product.Credentials, endpoints map[string]string) (any, error) {
-			models, err := modelsecurity.NewClient(modelsecurity.Opts{ClientID: c.ClientID, ClientSecret: c.ClientSecret, TsgID: c.TsgID,
-				TokenEndpoint: c.TokenEndpoint, DataEndpoint: endpoints["data_endpoint"], MgmtEndpoint: endpoints["mgmt_endpoint"]})
+			models, err := modelsecurity.NewClient(modelsecurity.Opts{
+				ClientID:                c.ClientID,
+				ClientSecret:            c.ClientSecret,
+				TsgID:                   c.TsgID,
+				TokenEndpoint:           c.TokenEndpoint,
+				DataEndpoint:            endpoints["data_endpoint"],
+				MgmtEndpoint:            endpoints["mgmt_endpoint"],
+				WithoutResponseDefaults: true,
+			})
 			if err != nil {
 				return nil, err
 			}
@@ -54,7 +61,15 @@ func Definition() product.Definition {
 				if tokenEndpoint == "" {
 					tokenEndpoint = aisec.DefaultTokenEndpoint
 				}
-				clients.Skills, err = agentguard.NewClient(agentguard.Opts{ClientID: c.ClientID, ClientSecret: c.ClientSecret, TsgID: c.TsgID, TokenEndpoint: tokenEndpoint, DataEndpoint: data, MgmtEndpoint: mgmt})
+				clients.Skills, err = agentguard.NewClient(agentguard.Opts{
+					ClientID:                c.ClientID,
+					ClientSecret:            c.ClientSecret,
+					TsgID:                   c.TsgID,
+					TokenEndpoint:           tokenEndpoint,
+					DataEndpoint:            data,
+					MgmtEndpoint:            mgmt,
+					WithoutResponseDefaults: true,
+				})
 				if err != nil {
 					clients.SkillsError = err
 				}

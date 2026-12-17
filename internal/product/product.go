@@ -12,6 +12,7 @@ import (
 // Credentials are shared defaults; each product owns construction of its SDK client.
 type Credentials struct {
 	ClientID, ClientSecret, TsgID, TokenEndpoint string
+	WorkspaceServiceEndpoint, IAMEndpoint        string
 }
 
 func (c Credentials) Complete() bool {
@@ -42,6 +43,7 @@ type Endpoint struct {
 	Name        string `json:"name"`
 	Environment string `json:"environment"`
 	Description string `json:"description"`
+	Deprecated  string `json:"deprecated,omitempty"`
 }
 
 type Resource struct {
@@ -59,10 +61,19 @@ type Definition struct {
 	ID          string
 	Label       string
 	Implemented bool
+	TopLevel    bool
 	Endpoints   []Endpoint
 	Resources   []Resource
 	DataSources []DataSource
 	Configure   func(Credentials, map[string]string) (any, error)
+}
+
+// TypePrefix returns the required Terraform type-name prefix for types owned by this product.
+func (d Definition) TypePrefix(providerName string) string {
+	if d.TopLevel {
+		return providerName + "_"
+	}
+	return providerName + "_" + d.ID + "_"
 }
 
 type TypeMetadata struct {

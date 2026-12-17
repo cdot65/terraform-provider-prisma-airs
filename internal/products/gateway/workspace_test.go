@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	gw "github.com/cdot65/prisma-airs-go/aisec/gateway"
+	"github.com/cdot65/prisma-airs-provider/internal/product"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -879,5 +880,108 @@ func TestWorkspaceDiscoveryPreservesLiteralIconPrefix(t *testing.T) {
 				t.Fatalf("literal icon prefix lost: %v", label)
 			}
 		})
+	}
+}
+
+func TestWorkspaceAcceptsCanonicalAIRSWorkspaceBinding(t *testing.T) {
+	ctx := context.Background()
+	r, s, h := newWorkspaceHarness(t, false)
+	state := workspaceCreate(t, r, s, "managed")
+
+	// Simulate an SCM IAM scope carrying the canonical v0.10.0 airs_workspace + workspace UUID binding.
+	h.mu.Lock()
+	h.resources = []gw.IAMScopeResource{{ResourceType: string(gw.ResourceTypeAIRSWorkspace), ResourceID: "workspace-uuid"}}
+	h.mu.Unlock()
+
+	read := resource.ReadResponse{State: state}
+	r.Read(ctx, resource.ReadRequest{State: state}, &read)
+	noErrors(t, read.Diagnostics)
+	var m types.Object
+	noErrors(t, read.State.Get(ctx, &m))
+	if !workspaceFlag(m, "scope_binding_ready") || workspaceValue(m, "provisioning_stage") != "ready" {
+		t.Fatalf("canonical airs_workspace binding not recognized on read: ready=%v stage=%q", workspaceFlag(m, "scope_binding_ready"), workspaceValue(m, "provisioning_stage"))
+	}
+
+	// Managed import must also accept a scope dedicated to the canonical airs_workspace + UUID binding.
+	imp := resource.ImportStateResponse{State: tfsdk.State{Schema: s.Schema}}
+	r.ImportState(ctx, resource.ImportStateRequest{ID: "managed/workspace-uuid/tf_apps"}, &imp)
+	noErrors(t, imp.Diagnostics)
+	noErrors(t, imp.State.Get(ctx, &m))
+	if !workspaceFlag(m, "scope_binding_ready") || !workspaceFlag(m, "scope_owned") {
+		t.Fatalf("canonical airs_workspace binding not recognized on managed import")
+	}
+
+	// An unrelated airs_workspace UUID must still be rejected as a shared scope.
+	h.mu.Lock()
+	h.resources = []gw.IAMScopeResource{
+		{ResourceType: string(gw.ResourceTypeAIRSWorkspace), ResourceID: "workspace-uuid"},
+		{ResourceType: string(gw.ResourceTypeAIRSWorkspace), ResourceID: "other-workspace-uuid"},
+	}
+	h.mu.Unlock()
+	badRead := resource.ReadResponse{State: state}
+	r.Read(ctx, resource.ReadRequest{State: state}, &badRead)
+	if !badRead.Diagnostics.HasError() {
+		t.Fatal("unrelated airs_workspace binding was not rejected as shared scope")
+	}
+
+	// Restoring the single canonical binding allows clean managed destroy.
+	h.mu.Lock()
+	h.resources = []gw.IAMScopeResource{{ResourceType: string(gw.ResourceTypeAIRSWorkspace), ResourceID: "workspace-uuid"}}
+	h.mu.Unlock()
+	del := resource.DeleteResponse{State: read.State}
+	r.Delete(ctx, resource.DeleteRequest{State: read.State}, &del)
+	noErrors(t, del.Diagnostics)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.scope || h.active {
+		t.Fatalf("managed destroy with canonical binding did not clean up: scope=%v active=%v", h.scope, h.active)
+	}
+}
+
+func TestGatewayDefinitionWiresWorkspaceServiceAndIAMEndpoints(t *testing.T) {
+	var wsHits, iamHits int
+	var wsTSGHeader string
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`))
+	}))
+	t.Cleanup(tokenSrv.Close)
+	wsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		wsHits++
+		wsTSGHeader = r.Header.Get("x-tsg-id")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"workspaces":[],"total_count":0,"limit":10,"offset":0}`))
+	}))
+	t.Cleanup(wsSrv.Close)
+	iamSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		iamHits++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"count":0,"items":[]}`))
+	}))
+	t.Cleanup(iamSrv.Close)
+
+	raw, err := Definition().Configure(product.Credentials{
+		ClientID:                 "cid",
+		ClientSecret:             "sec",
+		TsgID:                    "tsg-1",
+		TokenEndpoint:            tokenSrv.URL,
+		WorkspaceServiceEndpoint: wsSrv.URL,
+		IAMEndpoint:              iamSrv.URL,
+	}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := raw.(*client)
+	if _, err := c.sdk.WorkspaceService.List(context.Background(), gw.WorkspaceServiceListOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.sdk.IAMScopes.List(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if wsHits != 1 || iamHits != 1 {
+		t.Fatalf("expected 1 workspace service hit and 1 IAM hit, got ws=%d iam=%d", wsHits, iamHits)
+	}
+	if wsTSGHeader != "" {
+		t.Fatalf("expected WorkspaceService request to omit x-tsg-id header, got %q", wsTSGHeader)
 	}
 }
