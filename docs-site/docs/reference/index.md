@@ -90,6 +90,7 @@ See [provider configuration](provider-configuration.md), [environment variables]
 | `prisma-airs_supply_chain_skill_scanning_rule` | Resource | [Lifecycle](../resources/skill-scanning-rule.md) | [Attributes](generated/prisma-airs_supply_chain_skill_scanning_rule.md) |
 | `prisma-airs_supply_chain_skill_scanning_override` | Resource | [Lifecycle](../resources/skill-scanning-override.md) | [Attributes](generated/prisma-airs_supply_chain_skill_scanning_override.md) |
 | `prisma-airs_supply_chain_groups` | Data source | [Lifecycle](../data-sources/supply-chain-groups.md) | [Attributes](generated/prisma-airs_supply_chain_groups.md) |
+| `prisma-airs_supply_chain_group_rule_instances` | Data source | [Lifecycle](../data-sources/supply-chain-group-rule-instances.md) | [Attributes](generated/prisma-airs_supply_chain_group_rule_instances.md) |
 | `prisma-airs_supply_chain_artifact_overrides` | Data source | [Lifecycle](../data-sources/supply-chain-artifact-overrides.md) | [Attributes](generated/prisma-airs_supply_chain_artifact_overrides.md) |
 | `prisma-airs_supply_chain_artifacts` | Data source | [Lifecycle](../data-sources/supply-chain-artifacts.md) | [Attributes](generated/prisma-airs_supply_chain_artifacts.md) |
 | `prisma-airs_supply_chain_artifact_scans` | Data source | [Lifecycle](../data-sources/supply-chain-artifact-scans.md) | [Attributes](generated/prisma-airs_supply_chain_artifact_scans.md) |

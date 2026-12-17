@@ -59,7 +59,7 @@ func (r *redTeamCustomPromptSetResource) Schema(_ context.Context, _ resource.Sc
 				},
 			},
 			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
-				"AIRS workspace ID scoping this Red Team custom prompt set. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				"AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") scoping this Red Team custom prompt set. Do not pass the Workspace Service UUID. Required for new resources; existing state without workspace_id remains grandfathered in place.",
 				"",
 			),
 			"uuid": schema.StringAttribute{

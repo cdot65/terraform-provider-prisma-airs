@@ -170,7 +170,7 @@ func (r *securityProfileResource) Schema(_ context.Context, _ resource.SchemaReq
 				Description: "Terraform resource ID (same as profile_id).",
 			},
 			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
-				"AIRS workspace ID (UUID or \"workspace_default\") scoping this security profile. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				"AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") scoping this security profile. Do not pass the Workspace Service UUID. Required for new resources; existing state without workspace_id remains grandfathered in place.",
 				aisec.DefaultWorkspaceID,
 			),
 			"profile_id": schema.StringAttribute{
@@ -549,9 +549,11 @@ func (r *securityProfileResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
+	policy := planToSDKPolicy(ctx, &plan, &resp.Diagnostics)
+	ensureDirectionalBlocksForCreate(policy)
 	createReq := airsruntime.CreateProfileRequest{
 		ProfileName: plan.ProfileName.ValueString(),
-		Policy:      planToSDKPolicy(ctx, &plan, &resp.Diagnostics),
+		Policy:      policy,
 	}
 	if resp.Diagnostics.HasError() {
 		return

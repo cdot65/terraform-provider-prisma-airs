@@ -92,7 +92,7 @@ func RequireWorkspaceIDOnCreate(ctx context.Context, req resource.ModifyPlanRequ
 		resp.Diagnostics.AddAttributeError(
 			path.Root("workspace_id"),
 			"workspace_id is required for new "+resourceLabel,
-			"Specify workspace_id (for example prisma-airs_workspace.<name>.id or \"workspace_default\") when creating a new "+resourceLabel+". Existing Terraform state without workspace_id remains supported in place without replacement.",
+			"Specify workspace_id using the workspace's IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") when creating a new "+resourceLabel+". Existing Terraform state without workspace_id remains supported in place without replacement.",
 		)
 	}
 }

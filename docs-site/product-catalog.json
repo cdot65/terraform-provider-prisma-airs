@@ -339,6 +339,10 @@
         "guide": "data-sources/supply-chain-groups"
       },
       {
+        "name": "prisma-airs_supply_chain_group_rule_instances",
+        "guide": "data-sources/supply-chain-group-rule-instances"
+      },
+      {
         "name": "prisma-airs_supply_chain_artifact_overrides",
         "guide": "data-sources/supply-chain-artifact-overrides"
       },

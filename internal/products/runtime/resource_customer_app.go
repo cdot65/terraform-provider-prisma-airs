@@ -63,7 +63,7 @@ func (r *customerAppResource) Schema(_ context.Context, _ resource.SchemaRequest
 				},
 			},
 			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
-				"AIRS workspace ID (UUID or \"workspace_default\") scoping this customer app. Optional for grandfathered state; supply <workspace_id>/<app_name> when importing workspace-scoped apps.",
+				"AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") scoping this customer app. Optional for grandfathered state; supply <scope_name>/<app_name> when importing workspace-scoped apps.",
 				aisec.DefaultWorkspaceID,
 			),
 			"customer_app_id": schema.StringAttribute{

@@ -59,7 +59,7 @@ func (r *customTopicResource) Schema(_ context.Context, _ resource.SchemaRequest
 				},
 			},
 			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
-				"AIRS workspace ID (UUID or \"workspace_default\") scoping this custom topic. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				"AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") scoping this custom topic. Do not pass the Workspace Service UUID. Required for new resources; existing state without workspace_id remains grandfathered in place.",
 				aisec.DefaultWorkspaceID,
 			),
 			"topic_id": schema.StringAttribute{

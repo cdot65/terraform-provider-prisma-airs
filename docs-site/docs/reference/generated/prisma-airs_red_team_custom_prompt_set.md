@@ -19,4 +19,4 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `status` | `string` | computed | — | Prompt set status. |
 | `updated_at` | `string` | computed | — | Last update timestamp. |
 | `uuid` | `string` | computed | — | The unique identifier of the prompt set. |
-| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID scoping this Red Team custom prompt set. Required for new resources; existing state without workspace_id remains grandfathered in place. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or "workspace_default") scoping this Red Team custom prompt set. Do not pass the Workspace Service UUID. Required for new resources; existing state without workspace_id remains grandfathered in place. |

@@ -10,7 +10,7 @@ Manages the policy state (`DISABLED`, `ALLOWING`, `BLOCKING`) and optional custo
 ## Example Usage
 
 ```hcl
-# Group rule: Enforce blocking and restrict approved model formats on one rule instance.
+# Group rule: Discover rule instances and enforce blocking with approved formats.
 resource "prisma-airs_supply_chain_group" "production" {
   name = "production-supply-chain"
 
@@ -19,9 +19,14 @@ resource "prisma-airs_supply_chain_group" "production" {
   }
 }
 
+data "prisma-airs_supply_chain_group_rule_instances" "model_rules" {
+  supply_chain_group_uuid = prisma-airs_supply_chain_group.production.uuid
+  artifact_type           = "MODEL"
+}
+
 resource "prisma-airs_supply_chain_group_rule" "approved_formats" {
   supply_chain_group_uuid = prisma-airs_supply_chain_group.production.uuid
-  rule_instance_uuid      = "660e8400-e29b-41d4-a716-446655440000"
+  rule_instance_uuid      = data.prisma-airs_supply_chain_group_rule_instances.model_rules.items[0].uuid
   state                   = "BLOCKING"
 
   field_values = {

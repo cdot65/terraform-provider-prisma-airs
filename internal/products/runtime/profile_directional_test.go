@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	airsruntime "github.com/cdot65/prisma-airs-go/aisec/runtime"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -264,5 +267,141 @@ func TestObservedEmptyToxicActionRemovalIsRepresentable(t *testing.T) {
 	}}}
 	if _, err := mergePolicyValue(before, before, map[string]any{}, "policy"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDirectionalProfileValidateRequiresContentTypeMode(t *testing.T) {
+	ctx := context.Background()
+	res := NewSecurityProfileResource()
+	var sr resource.SchemaResponse
+	res.Schema(ctx, resource.SchemaRequest{}, &sr)
+
+	validate := func(mode types.String) resource.ValidateConfigResponse {
+		t.Helper()
+		model := SecurityProfileResourceModel{
+			ProfileName: types.StringValue("dir-test"),
+			AiSecurityProfiles: []AiSecurityProfileModel{
+				{
+					ModelType:       types.StringValue("default"),
+					ContentTypeMode: mode,
+					ContentTypeConfigurations: &ContentTypeConfigurationsModel{
+						Prompt: &ProtectionModel{
+							ModelProtection: []ModelProtectionModel{
+								{Name: types.StringValue("prompt-injection"), Action: types.StringValue("block")},
+							},
+						},
+					},
+				},
+			},
+		}
+		cfgState := tfsdk.State{Schema: sr.Schema}
+		if d := cfgState.Set(ctx, model); d.HasError() {
+			t.Fatal(d)
+		}
+		var vr resource.ValidateConfigResponse
+		res.(resource.ResourceWithValidateConfig).ValidateConfig(ctx, resource.ValidateConfigRequest{
+			Config: tfsdk.Config{Schema: sr.Schema, Raw: cfgState.Raw},
+		}, &vr)
+		return vr
+	}
+
+	// Null content_type_mode with content_type_configurations must fail fast at validate time.
+	vrNull := validate(types.StringNull())
+	if !vrNull.Diagnostics.HasError() || !strings.Contains(vrNull.Diagnostics.Errors()[0].Detail(), "per_content_type") {
+		t.Fatalf("expected content_type_mode error for null mode, got: %v", vrNull.Diagnostics)
+	}
+	// Empty content_type_mode must also fail fast.
+	vrEmpty := validate(types.StringValue(""))
+	if !vrEmpty.Diagnostics.HasError() {
+		t.Fatalf("expected content_type_mode error for empty mode, got: %v", vrEmpty.Diagnostics)
+	}
+	// Explicit per_content_type must pass.
+	vrValid := validate(types.StringValue("per_content_type"))
+	if vrValid.Diagnostics.HasError() {
+		t.Fatalf("expected per_content_type to pass validation, got: %v", vrValid.Diagnostics)
+	}
+	// Unknown mode (from variable/module) must pass validation.
+	vrUnknown := validate(types.StringUnknown())
+	if vrUnknown.Diagnostics.HasError() {
+		t.Fatalf("expected unknown content_type_mode to pass validation, got: %v", vrUnknown.Diagnostics)
+	}
+}
+
+func TestDirectionalProfileCreateFillsOmittedDirectionsAndHydratesCleanly(t *testing.T) {
+	ctx := context.Background()
+	var diags diag.Diagnostics
+	plan := SecurityProfileResourceModel{
+		ProfileName: types.StringValue("dir-omitted"),
+		AiSecurityProfiles: []AiSecurityProfileModel{
+			{
+				ModelType:       types.StringValue("default"),
+				ContentTypeMode: types.StringValue("per_content_type"),
+				ContentTypeConfigurations: &ContentTypeConfigurationsModel{
+					Prompt: &ProtectionModel{
+						ModelProtection: []ModelProtectionModel{
+							{Name: types.StringValue("prompt-injection"), Action: types.StringValue("block")},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	policy := planToSDKPolicy(ctx, &plan, &diags)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	ensureDirectionalBlocksForCreate(policy)
+
+	ctc := policy.AiSecurityProfiles[0].ContentTypeConfigurations
+	if ctc == nil || ctc.Prompt == nil || ctc.Response == nil || ctc.ToolCall == nil || ctc.ToolResponse == nil {
+		t.Fatalf("expected all 4 direction pointers non-nil for Create payload, got: %+v", ctc)
+	}
+	raw, err := json.Marshal(ctc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"prompt":`, `"response":{}`, `"tool-call":{}`, `"tool-response":{}`} {
+		if !strings.Contains(string(raw), key) {
+			t.Fatalf("expected %s in serialized Create payload, got: %s", key, raw)
+		}
+	}
+
+	// Simulate API returning the created profile with empty {} for omitted directions.
+	serverProfile := &airsruntime.SecurityProfile{
+		ProfileID:   "prof-1",
+		ProfileName: "dir-omitted",
+		Revision:    1,
+		Active:      true,
+		Policy:      policy,
+	}
+	hydrated := plan
+	mapProfileToState(ctx, serverProfile, &hydrated, &diags)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	gotCTC := hydrated.AiSecurityProfiles[0].ContentTypeConfigurations
+	if gotCTC.Prompt == nil {
+		t.Fatal("configured prompt direction was lost")
+	}
+	if gotCTC.Response != nil || gotCTC.ToolCall != nil || gotCTC.ToolResponse != nil {
+		t.Fatalf("empty server-returned omitted directions must hydrate back to nil to avoid apply drift, got: %+v", gotCTC)
+	}
+
+	// If user explicitly configured an empty tool_call {} block in HCL, preserve non-nil empty state.
+	explicitPlan := plan
+	explicitPlan.AiSecurityProfiles = []AiSecurityProfileModel{plan.AiSecurityProfiles[0]}
+	explicitCTC := *plan.AiSecurityProfiles[0].ContentTypeConfigurations
+	explicitCTC.ToolCall = &ProtectionModel{}
+	explicitPlan.AiSecurityProfiles[0].ContentTypeConfigurations = &explicitCTC
+	mapProfileToState(ctx, serverProfile, &explicitPlan, &diags)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	if explicitPlan.AiSecurityProfiles[0].ContentTypeConfigurations.ToolCall == nil {
+		t.Fatal("explicit empty tool_call {} block collapsed to nil")
+	}
+	if explicitPlan.AiSecurityProfiles[0].ContentTypeConfigurations.ToolResponse != nil {
+		t.Fatal("omitted tool_response did not stay nil")
 	}
 }

@@ -30,7 +30,20 @@ resource "prisma-airs_gateway_config" "applications" {
 }
 ```
 
-Pass `prisma-airs_workspace.<name>.id` to child resources across AI Gateway, AI Runtime Security, and AI Red Teaming.
+## Workspace identifier by product plane
+
+Each Prisma AIRS product plane expects a specific workspace identifier in `workspace_id`:
+
+| Product plane | Expected `workspace_id` value | Example |
+| --- | --- | --- |
+| **AI Gateway** (`prisma-airs_gateway_*`) | Workspace Service UUID | `prisma-airs_workspace.applications.id` |
+| **AI Runtime Security** (`prisma-airs_runtime_*`) | SCM IAM scope name | `prisma-airs_workspace.applications.scope_name` or `"workspace_default"` |
+| **AI Red Teaming** (`prisma-airs_red_team_*`) | SCM IAM scope name | `prisma-airs_workspace.applications.scope_name` or `"workspace_default"` |
+
+**Do not pass Workspace UUIDs to Runtime or Red Team resources**
+Passing `prisma-airs_workspace.<name>.id` (the Workspace UUID) to AI Red Teaming resources returns `HTTP 404 (resource_not_found)`, and passing it to AI Runtime Security writes outside the workspace's IAM scope. Always pass `prisma-airs_workspace.<name>.scope_name` (or `"workspace_default"`) to Runtime and Red Team resources, and pass `prisma-airs_workspace.<name>.id` to AI Gateway resources.
+
+When creating a brand-new workspace with `scope_management = "managed"`, grant the calling service account an explicit [`prisma-airs_iam_access_policy`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/iam-access-policy/) on `prisma-airs_workspace.<name>.scope_name` and add `depends_on` on workspace-scoped child resources so Terraform creates children after IAM access is active and destroys them before revoking the policy.
 
 ## Scope ownership and destruction
 

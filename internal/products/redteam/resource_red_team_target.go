@@ -67,7 +67,7 @@ func (r *redTeamTargetResource) Metadata(_ context.Context, req resource.Metadat
 func (r *redTeamTargetResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{Description: "Manages a Red Team target with exactly one native connection block. Desired payloads and secrets are preserved through masked reads; arbitrary payload drift cannot be detected reliably.", Attributes: map[string]schema.Attribute{
 		"id":                          schema.StringAttribute{Computed: true, Description: "Terraform resource ID (same as uuid).", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-		"workspace_id":                tfutil.WorkspaceIDSchemaAttribute("AIRS workspace ID scoping this Red Team target. Required for new resources; existing state without workspace_id remains grandfathered in place.", ""),
+		"workspace_id":                tfutil.WorkspaceIDSchemaAttribute("AIRS workspace IAM scope_name (for example prisma-airs_workspace.<name>.scope_name or \"workspace_default\") scoping this Red Team target. Do not pass the Workspace Service UUID. Required for new resources; existing state without workspace_id remains grandfathered in place.", ""),
 		"uuid":                        schema.StringAttribute{Computed: true, Description: "Target UUID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"name":                        schema.StringAttribute{Required: true, Description: "Target name.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
 		"description":                 schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), Description: "Target description."},
