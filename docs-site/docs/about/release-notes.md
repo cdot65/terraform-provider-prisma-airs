@@ -1,5 +1,26 @@
 # Release Notes
 
+## v0.14.0 — Parent workspaces, workspace scoping, and Supply Chain GA (2026-12-17)
+
+- **Go SDK v0.10.0 & zero-breakage state upgrade:** Adopt published `prisma-airs-go v0.10.0` (including Windows-safe `resource_prn.go`), enable `WithoutResponseDefaults: true` across all SDK clients for drift-accurate decoding, and adopt `aisec.ClassifyOutcome` (`IsRejected` / `OutcomeUnknown`) across create and delete verification. Locked v0.13.0 `UpgradeResourceState` fixtures confirm existing state loads cleanly.
+- **Platform & Workspaces (top-level product module):**
+  - Add `prisma-airs_workspace`, `data.prisma-airs_workspace`, and `data.prisma-airs_workspaces` backed by the AIRS Workspace Service (`/airs/workspace/v1`) and canonical SCM IAM scope bindings (`airs_workspace`), with `ResourceWithMoveState` (`moved {}`) for zero-downtime migration from deprecated `prisma-airs_gateway_workspace`.
+  - Add `prisma-airs_iam_access_policy` and `data.prisma-airs_iam_access_policies` for standalone SCM IAM role assignments on workspace scopes, tenant root, or explicit PRNs.
+  - Promote `workspace_service_endpoint` (`PANW_WORKSPACE_SERVICE_ENDPOINT`) and `iam_endpoint` (`PANW_IAM_ENDPOINT`) to top-level provider attributes while retaining deprecated `gateway.iam_endpoint` with conflict detection.
+- **Workspace scoping across Gateway, Runtime Security, and Red Teaming:**
+  - Wire strict UUID `WithWorkspace` routing across all AI Gateway control-plane resources and data sources with `<workspace_id>/<id>` import support.
+  - Add optional `workspace_id` to Runtime (`security_profile`, `custom_topic`, `api_key`, `customer_app`) and Red Team (`target`, `adapter`, `custom_prompt_set`, and adapter data sources) resources: new creates require `workspace_id` at plan time, existing unscoped v0.13.0 state is grandfathered without forced replacement, and in-place adoption is supported (`null -> workspace_default` for Runtime, `null -> <uuid>` for Red Team).
+- **AI Gateway enhancements:**
+  - Add `prisma-airs_gateway_egress_allowlist` and `data.prisma-airs_gateway_egress_allowlists`.
+  - Add clearable `tags` and `tags` list filters on `integration`, `mcp_integration`, and `mcp_server`.
+  - Add optional caller-chosen immutable `slug` on `prisma-airs_gateway_provider` and `prisma-airs_gateway_integration` (closing `#71`).
+- **AI Supply Chain Security GA & Model Security delineation:**
+  - Add `prisma-airs_supply_chain_model_security_group` implementing `ResourceWithMoveState` (`moved {}`) from deprecated `prisma-airs_supply_chain_security_group` with zero diff and zero remote calls.
+  - Add unified Supply Chain Security Group resources `prisma-airs_supply_chain_group`, `prisma-airs_supply_chain_group_rule` (capturing and restoring `original_state` on destroy), and `data.prisma-airs_supply_chain_groups`.
+  - Add GA Agent/Skill Artifact resources `prisma-airs_supply_chain_artifact_override`, `data.prisma-airs_supply_chain_artifact_overrides`, `data.prisma-airs_supply_chain_artifacts`, and `data.prisma-airs_supply_chain_artifact_scans`, plus optional `artifact_type`, `generation`, `source_type`, and `search_query` filters on `data.prisma-airs_supply_chain_security_rules`.
+  - Retain legacy AgentGuard preview `prisma-airs_supply_chain_skill_scanning_*` resources and data sources intact.
+- See the [v0.13.0 → v0.14.0 migration guide](../guides/migration.md) for declarative `moved {}` examples and workspace adoption steps.
+
 ## v0.13.0 — Directional Runtime security profiles (2026-10-09)
 
 - Adopt published Go SDK v0.9.0 and configure prompt, response, tool-call, and tool-response protections independently with native HCL.

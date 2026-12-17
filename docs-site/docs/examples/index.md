@@ -24,6 +24,7 @@ These complete inline configurations use the [released provider](../getting-star
 
 | Example | What it teaches | Access |
 | --- | --- | --- |
+| [Workspaces & Supply Chain](workspaces-and-supply-chain.md) | Parent workspaces, IAM access policies, cross-product `workspace_id` scoping, Gateway allowlists/tags/slugs, and unified Supply Chain groups (v0.14.0) | Platform/IAM and product management |
 | [Runtime policy](runtime-policy.md) | Topic references and versioned security profiles | Runtime management |
 | [Adapters](red-team-adapters.md) | Script ownership, deliberate broker execution, discovery, and secret-preserving adoption (upcoming release) | Existing compatible Network Broker |
 | [Directional security profile](directional-security-profile.md) | Four inspection directions, confidence severities, and captured live lifecycle results | Runtime management; provider build with Go SDK v0.9.0 support |

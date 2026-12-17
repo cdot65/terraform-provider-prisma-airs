@@ -6,11 +6,13 @@ Terraform owns desired configuration and state. Each implemented product module 
 flowchart LR
   HCL[Native HCL] --> Provider[Provider composition]
   Provider --> Catalog[Product catalog]
+  Catalog --> Platform[Platform & Workspaces]
   Catalog --> Runtime[AI Runtime Security]
   Catalog --> RedTeam[AI Red Teaming]
   Catalog --> Gateway[AI Gateway]
   Catalog --> SupplyChain[AI Supply Chain Security]
-  Runtime --> SDK[Prisma AIRS Go SDK v0.8.1]
+  Platform --> SDK[Prisma AIRS Go SDK v0.10.0]
+  Runtime --> SDK
   RedTeam --> SDK
   Gateway --> SDK
   SupplyChain --> SDK
@@ -20,27 +22,27 @@ flowchart LR
 
 ## Product ownership
 
-`internal/products/runtime`, `redteam`, `gateway`, and `supplychain` each expose a product definition. `internal/products/catalog.go` composes them. Constructors provide the public names; documentation metadata attaches each type to its guide and product.
+`internal/products/platform`, `runtime`, `redteam`, `gateway`, and `supplychain` each expose a product definition. `internal/products/catalog.go` composes them. `platform` is registered with `TopLevel: true`, owning unprefixed parent types (`prisma-airs_workspace`, `prisma-airs_iam_access_policy`) while the four product domains own product-prefixed types. Constructors provide the public names; documentation metadata attaches each type to its guide and product.
 
-`internal/provider` resolves shared OAuth defaults and nested endpoint settings, then delegates client construction. Product-owned client slots flow through the framework's provider data; resources retrieve their own SDK type. Credential copies and cross-product SDK fields are not retained in the composition module.
+`internal/provider` resolves shared OAuth defaults, parent endpoints (`workspace_service_endpoint`, `iam_endpoint`), and nested product endpoint blocks, then delegates client construction with `WithoutResponseDefaults: true` enabled across all SDK clients for drift-accurate decoding. Product-owned client slots flow through the framework's provider data; resources retrieve their own SDK type. Credential copies and cross-product SDK fields are not retained in the composition module.
 
-The current Supply Chain Security functionality is Model Security group and rule management. The provider does not execute runtime scans, model scan jobs, or red team inference. Network Broker channels remain externally managed. Gateway manages workspaces with dedicated IAM scope orchestration and configuration objects. Access policies, membership, inference and connected infrastructure remain external.
+The provider does not execute runtime prompt scans, model or artifact scan jobs, Red Team assessments, or Gateway inference requests. Network Broker channels remain externally managed.
 
 ## Lifecycle modules
 
-`runtime/profile_history.go` resolves complete named revision histories and guards pagination. `runtime/profile_plan.go` keeps unchanged policy leaves known while marking generated UUID/revision values unknown. A renamed profile leaves its previous history in AIRS.
-
-`redteam/target_schema.go`, `target_config.go`, and `target_state.go` define native connection families, construct typed requests, and preserve desired secrets and payloads when reconciling readable fields.
-
-`internal/tfutil/errors.go` classifies typed SDK errors and verifies remote absence after deletion. Group tombstones and archived prompt sets are absent resources; a bare error message cannot establish deletion.
-
-`gateway/resource.go` reconciles stable identities, revision receipts, native values, desired sensitive inputs, import and verified deletion. Product-local definitions bind explicit typed SDK operations to each owned resource. `gateway/native.go` preserves concrete HCL types and config drift. Bindings merge a single owned workspace pair.
+- `platform/workspace.go`, `workspace_move.go`, `workspace_plan.go`, `workspace_import.go`: manage parent AIRS workspaces (`/airs/workspace/v1`) and canonical SCM IAM scope bindings (`airs_workspace`), implement `ResourceWithMoveState` from deprecated `prisma-airs_gateway_workspace`, checkpoint partial failures, and handle non-deletable (`HTTP 405`) remote workspaces safely.
+- `platform/access_policy.go` & `access_policy_datasource.go`: manage standalone SCM IAM access policies (`prisma-airs_iam_access_policy`) across scope, tenant-root, and explicit PRN targets.
+- `internal/tfutil/workspace.go`: centralizes workspace UUID/default validation, Create-only `ModifyPlan` enforcement (grandfathering existing unscoped state), adoption-safe `RequiresReplaceIf`, and `<workspace_id>/<id>` import parsing.
+- `internal/tfutil/errors.go`: classifies typed SDK errors via `aisec.ClassifyOutcome` (`IsRejected`, `OutcomeUnknown`) and verifies remote absence after deletion (`FinishDelete`). Group tombstones and archived prompt sets are absent resources; a bare error message cannot establish deletion.
+- `runtime/profile_history.go` & `profile_plan.go`: resolve workspace-scoped named revision histories, guard pagination, and keep unchanged policy leaves known while marking generated UUID/revision values unknown.
+- `redteam/target_schema.go`, `target_config.go`, `target_state.go`: define native connection families, workspace-scoped client routing (`WithWorkspace` / `WithoutWorkspace`), redacted `*redteam.WorkspaceScopeError` diagnostics, and secret-preserving reconciliation.
+- `gateway/resource.go`, `definitions.go`, `egress_allowlist.go`, `native.go`: reconcile stable identities, revision receipts, native values, workspace-scoped routing via `WithWorkspace`, clearable integration/MCP `tags`, optional custom immutable `slug`, and organization egress allowlists.
+- `supplychain/`: cleanly delineates four resource families under `prisma-airs_supply_chain_*`:
+  1. Unified Supply Chain Security Groups (`supply_chain_group`, `supply_chain_group_rule`, `data.supply_chain_groups`)
+  2. Standalone Model Security (`supply_chain_model_security_group` with `MoveState` from deprecated `supply_chain_security_group`, plus filtered `data.supply_chain_security_rules`)
+  3. GA Agent/Skill Artifact Security (`supply_chain_artifact_override`, `data.supply_chain_artifact_overrides`, `data.supply_chain_artifacts`, `data.supply_chain_artifact_scans`)
+  4. Legacy AgentGuard preview (`supply_chain_skill_scanning_*`)
 
 ## Validation
 
-Product-local tests cover conversion, revision plans, and pagination. Composed-provider tests cover registration, configuration routing, and live lifecycle acceptance. The catalog generator checks exact schema ownership, guide existence, and documentation freshness. Browser and pixel tests verify the shared Harness design. See [product refactor verification](product-refactor-verification.md) and the historical [SDK upgrade report](sdk-upgrade-verification.md).
-
-
-## Workspace orchestration
-
-The Gateway product owns one workspace resource with private lifecycle and native-settings helpers. It coordinates IAM and admin-plane writes while recording intermediate identities in Terraform state. Dedicated scope ownership is explicit; external scopes receive no writes. Shared SDK transport handles OAuth and typed errors; the provider owns recovery, import, drift and cleanup confirmation. Safe singular/list discovery uses the admin plane and preserves incomplete-inventory evidence.
+Product-local tests cover conversion, revision plans, `MoveState`, workspace scoping, error redaction, and pagination. Composed-provider tests cover registration, v0.13.0 `UpgradeResourceState` compatibility, Protocol6 `MoveResourceState`, configuration routing, and real Terraform CLI lifecycle tests against local HTTP mocks. The catalog generator checks exact schema ownership, guide existence, and documentation freshness. Browser and pixel tests verify the shared Harness design.
