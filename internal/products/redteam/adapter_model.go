@@ -16,6 +16,7 @@ var adapterVariableTypes = map[string]attr.Type{"type": types.StringType, "value
 
 type adapterModel struct {
 	ID                       types.String `tfsdk:"id"`
+	WorkspaceID              types.String `tfsdk:"workspace_id"`
 	Name                     types.String `tfsdk:"name"`
 	Description              types.String `tfsdk:"description"`
 	Script                   types.String `tfsdk:"script"`

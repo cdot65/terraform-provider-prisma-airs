@@ -5,6 +5,7 @@ import (
 
 	"github.com/cdot65/prisma-airs-provider/internal/tfutil"
 
+	"github.com/cdot65/prisma-airs-go/aisec"
 	airsruntime "github.com/cdot65/prisma-airs-go/aisec/runtime"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -25,6 +26,7 @@ var (
 	_ resource.Resource                   = &securityProfileResource{}
 	_ resource.ResourceWithImportState    = &securityProfileResource{}
 	_ resource.ResourceWithValidateConfig = &securityProfileResource{}
+	_ resource.ResourceWithModifyPlan     = &securityProfileResource{}
 )
 
 func NewSecurityProfileResource() resource.Resource {
@@ -39,6 +41,7 @@ type securityProfileResource struct {
 
 type SecurityProfileResourceModel struct {
 	DLPTenantID        types.String             `tfsdk:"dlp_tenant_id"`
+	WorkspaceID        types.String             `tfsdk:"workspace_id"`
 	ID                 types.String             `tfsdk:"id"`
 	ProfileID          types.String             `tfsdk:"profile_id"`
 	Revision           types.Int64              `tfsdk:"revision"`
@@ -166,6 +169,10 @@ func (r *securityProfileResource) Schema(_ context.Context, _ resource.SchemaReq
 				Computed:    true,
 				Description: "Terraform resource ID (same as profile_id).",
 			},
+			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
+				"AIRS workspace ID (UUID or \"workspace_default\") scoping this security profile. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				aisec.DefaultWorkspaceID,
+			),
 			"profile_id": schema.StringAttribute{
 				Computed:    true,
 				Description: "The unique identifier of the security profile.",
@@ -522,6 +529,10 @@ func (r *securityProfileResource) Configure(_ context.Context, req resource.Conf
 	r.client = client
 }
 
+func (r *securityProfileResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	tfutil.RequireWorkspaceIDOnCreate(ctx, req, resp, "runtime security profile")
+}
+
 func (r *securityProfileResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan SecurityProfileResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -532,7 +543,8 @@ func (r *securityProfileResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	r.resolveTopicRefs(ctx, &plan, &resp.Diagnostics)
+	scoped := runtimeWorkspaceClient(r.client, plan.WorkspaceID)
+	r.resolveTopicRefs(ctx, scoped, &plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -545,15 +557,15 @@ func (r *securityProfileResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	if !profileNameAvailable(ctx, r.client, plan.ProfileName.ValueString(), &resp.Diagnostics) {
+	if !profileNameAvailable(ctx, scoped, plan.ProfileName.ValueString(), &resp.Diagnostics) {
 		return
 	}
-	profile, err := r.client.Profiles.Create(ctx, createReq)
+	profile, err := scoped.Profiles.Create(ctx, createReq)
 	if err != nil {
 		profileOperationError("create", plan.ProfileName.ValueString(), err, &resp.Diagnostics)
 		return
 	}
-	profile = readCreatedProfile(ctx, r.client, profile, &plan, &resp.Diagnostics)
+	profile = readCreatedProfile(ctx, scoped, profile, &plan, &resp.Diagnostics)
 	if profile == nil {
 		preservePartialProfileState(ctx, &plan, &resp.State, &resp.Diagnostics)
 		return
@@ -571,7 +583,8 @@ func (r *securityProfileResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	found, err := latestNamedProfile(ctx, r.client, state.ProfileName.ValueString())
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	found, err := latestNamedProfile(ctx, scoped, state.ProfileName.ValueString())
 	if err != nil {
 
 		resp.Diagnostics.AddError("Failed to read security profile", err.Error())
@@ -583,7 +596,7 @@ func (r *securityProfileResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	state.CreatedAt = profileCreationTime(ctx, r.client, found.ProfileName, &resp.Diagnostics)
+	state.CreatedAt = profileCreationTime(ctx, scoped, found.ProfileName, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -608,7 +621,8 @@ func (r *securityProfileResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
-	r.resolveTopicRefs(ctx, &plan, &resp.Diagnostics)
+	scoped := runtimeWorkspaceClient(r.client, plan.WorkspaceID)
+	r.resolveTopicRefs(ctx, scoped, &plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -626,20 +640,20 @@ func (r *securityProfileResource) Update(ctx context.Context, req resource.Updat
 	var err error
 	if !plan.ProfileName.Equal(state.ProfileName) {
 		// Rename starts a new logical profile; the old name remains in AIRS.
-		if !profileNameAvailable(ctx, r.client, plan.ProfileName.ValueString(), &resp.Diagnostics) {
+		if !profileNameAvailable(ctx, scoped, plan.ProfileName.ValueString(), &resp.Diagnostics) {
 			return
 		}
-		profile, err = r.client.Profiles.Create(ctx, airsruntime.CreateProfileRequest{
+		profile, err = scoped.Profiles.Create(ctx, airsruntime.CreateProfileRequest{
 			ProfileName: updateReq.ProfileName, Policy: updateReq.Policy, ProfileJSON: updateReq.ProfileJSON,
 		})
 	} else {
-		profile, err = r.client.Profiles.Update(ctx, state.ProfileID.ValueString(), updateReq)
+		profile, err = scoped.Profiles.Update(ctx, state.ProfileID.ValueString(), updateReq)
 	}
 	if err != nil {
 		profileOperationError("update", plan.ProfileName.ValueString(), err, &resp.Diagnostics)
 		return
 	}
-	profile = readCreatedProfile(ctx, r.client, profile, &plan, &resp.Diagnostics)
+	profile = readCreatedProfile(ctx, scoped, profile, &plan, &resp.Diagnostics)
 	if profile == nil {
 		preservePartialProfileState(ctx, &plan, &resp.State, &resp.Diagnostics)
 		return
@@ -657,16 +671,17 @@ func (r *securityProfileResource) Delete(ctx context.Context, req resource.Delet
 		return
 	}
 
-	profiles, err := namedProfileRevisions(ctx, r.client, state.ProfileName.ValueString())
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	profiles, err := namedProfileRevisions(ctx, scoped, state.ProfileName.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to list security profile history", err.Error())
 		return
 	}
 	for _, profile := range profiles {
-		_, err = r.client.Profiles.ForceDelete(ctx, profile.ProfileID, "terraform")
+		_, err = scoped.Profiles.ForceDelete(ctx, profile.ProfileID, "terraform")
 		id := profile.ProfileID
 		tfutil.FinishDelete(ctx, err, "security profile revision "+id, func(ctx context.Context) (bool, error) {
-			remaining, readErr := namedProfileRevisions(ctx, r.client, state.ProfileName.ValueString())
+			remaining, readErr := namedProfileRevisions(ctx, scoped, state.ProfileName.ValueString())
 			for _, item := range remaining {
 				if item.ProfileID == id {
 					return false, readErr
@@ -678,7 +693,7 @@ func (r *securityProfileResource) Delete(ctx context.Context, req resource.Delet
 			return
 		}
 	}
-	remaining, err := namedProfileRevisions(ctx, r.client, state.ProfileName.ValueString())
+	remaining, err := namedProfileRevisions(ctx, scoped, state.ProfileName.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to verify security profile destruction", err.Error())
 	} else if len(remaining) != 0 {
@@ -687,19 +702,25 @@ func (r *securityProfileResource) Delete(ctx context.Context, req resource.Delet
 }
 
 func (r *securityProfileResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	found, err := latestNamedProfile(ctx, r.client, req.ID)
+	wsID, profileName := tfutil.SplitWorkspaceImportID(req.ID)
+	if wsID == "" {
+		wsID = aisec.DefaultWorkspaceID
+	}
+	wsVal := types.StringValue(wsID)
+	scoped := runtimeWorkspaceClient(r.client, wsVal)
+	found, err := latestNamedProfile(ctx, scoped, profileName)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to import security profile", err.Error())
 		return
 	}
 
 	if found == nil {
-		resp.Diagnostics.AddError("Profile not found", "No profile with name: "+req.ID)
+		resp.Diagnostics.AddError("Profile not found", "No profile with name: "+profileName)
 		return
 	}
 
-	var state SecurityProfileResourceModel
-	state.CreatedAt = profileCreationTime(ctx, r.client, found.ProfileName, &resp.Diagnostics)
+	state := SecurityProfileResourceModel{WorkspaceID: wsVal}
+	state.CreatedAt = profileCreationTime(ctx, scoped, found.ProfileName, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -712,7 +733,7 @@ func (r *securityProfileResource) ImportState(ctx context.Context, req resource.
 
 // resolveTopicRefs looks up all custom topics and fills in topic_id and
 // revision for any topic ref that only has a topic_name.
-func (r *securityProfileResource) resolveTopicRefs(ctx context.Context, plan *SecurityProfileResourceModel, diags *diag.Diagnostics) {
+func (r *securityProfileResource) resolveTopicRefs(ctx context.Context, client *airsruntime.Client, plan *SecurityProfileResourceModel, diags *diag.Diagnostics) {
 	// Collect topic names that need resolution.
 	var needsResolve bool
 	for _, protection := range profileProtectionModels(plan) {
@@ -735,7 +756,7 @@ func (r *securityProfileResource) resolveTopicRefs(ctx context.Context, plan *Se
 	nameMap := make(map[string]airsruntime.CustomTopic)
 	offset := 0
 	for {
-		result, err := r.client.Topics.List(ctx, airsruntime.ListOpts{Limit: 200, Offset: offset})
+		result, err := client.Topics.List(ctx, airsruntime.ListOpts{Limit: 200, Offset: offset})
 		if err != nil {
 			diags.AddError("Failed to list topics for name resolution", err.Error())
 			return

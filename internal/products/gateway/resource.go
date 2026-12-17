@@ -522,13 +522,20 @@ func (r *gatewayResource) ImportState(ctx context.Context, req resource.ImportSt
 			return
 		}
 		w, id = parts[0], parts[1]
+	} else if r.definition.workspace && strings.Contains(req.ID, "/") {
+		parts := strings.Split(req.ID, "/")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+			resp.Diagnostics.AddError("Invalid scoped Gateway import", "Use <resource_id> or <workspace_id>/<resource_id>.")
+			return
+		}
+		w, id = parts[0], parts[1]
 	}
 	remote, e := r.definition.read(ctx, r.client, id, w)
 	if e != nil {
 		resp.Diagnostics.AddError("Failed to import Gateway "+r.definition.name, gatewayError(e))
 		return
 	}
-	if r.definition.scopedImport {
+	if r.definition.scopedImport || (r.definition.workspace && w != "") {
 		if e := r.validateImportScope(ctx, remote, id, w); e != nil {
 			resp.Diagnostics.AddError("Invalid Gateway import scope", gatewayError(e))
 			return

@@ -1,4 +1,5 @@
 resource "prisma-airs_runtime_security_profile" "directional" {
+  workspace_id = "workspace_default"
   profile_name = "Directionality Test"
   ai_security_profile {
     model_type                          = "default"

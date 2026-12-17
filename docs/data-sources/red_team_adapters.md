@@ -39,6 +39,7 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | --- | --- | --- | --- | --- |
 | `ids_by_name` | `map(string)` | computed | — | Adapter UUIDs keyed by exact name. Duplicate names fail rather than silently selecting an adapter. |
 | `items` | `list(object)` | computed | — | Adapter identity and lifecycle metadata. |
+| `workspace_id` | `string` | optional | — | Optional AIRS workspace ID sent in x-workspace-id for workspace-scoped tenants. |
 
 #### Attributes.items
 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/cdot65/prisma-airs-provider/internal/tfutil"
 
+	"github.com/cdot65/prisma-airs-go/aisec"
 	airsruntime "github.com/cdot65/prisma-airs-go/aisec/runtime"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -21,6 +22,7 @@ import (
 var (
 	_ resource.Resource                = &apiKeyResource{}
 	_ resource.ResourceWithImportState = &apiKeyResource{}
+	_ resource.ResourceWithModifyPlan  = &apiKeyResource{}
 )
 
 func NewApiKeyResource() resource.Resource {
@@ -33,6 +35,7 @@ type apiKeyResource struct {
 
 type ApiKeyResourceModel struct {
 	ID                   types.String `tfsdk:"id"`
+	WorkspaceID          types.String `tfsdk:"workspace_id"`
 	ApiKeyID             types.String `tfsdk:"api_key_id"`
 	ApiKeyName           types.String `tfsdk:"api_key_name"`
 	ApiKey               types.String `tfsdk:"api_key"`
@@ -65,6 +68,10 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
+				"AIRS workspace ID (UUID or \"workspace_default\") scoping this Runtime API key. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				aisec.DefaultWorkspaceID,
+			),
 			"api_key_id": schema.StringAttribute{
 				Computed:    true,
 				Description: "The unique identifier of the API key.",
@@ -159,6 +166,10 @@ func (r *apiKeyResource) Configure(_ context.Context, req resource.ConfigureRequ
 	r.client = client
 }
 
+func (r *apiKeyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	tfutil.RequireWorkspaceIDOnCreate(ctx, req, resp, "runtime API key")
+}
+
 func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan ApiKeyResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -183,7 +194,8 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 		RotationTimeUnit:     plan.RotationTimeUnit.ValueString(),
 	}
 
-	key, err := r.client.ApiKeys.Create(ctx, createReq)
+	scoped := runtimeWorkspaceClient(r.client, plan.WorkspaceID)
+	key, err := scoped.ApiKeys.Create(ctx, createReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to create API key", err.Error())
 		return
@@ -197,7 +209,7 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 		}
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	found, err := findApiKeyByID(ctx, r.client, key.ApiKeyID)
+	found, err := findApiKeyByID(ctx, scoped, key.ApiKeyID)
 	if err != nil || found == nil {
 		resp.Diagnostics.AddError("Failed to verify created API key", "The creation receipt was saved, but canonical key metadata could not be read. Refresh before retrying.")
 		return
@@ -213,7 +225,8 @@ func (r *apiKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 
-	found, err := findApiKeyByID(ctx, r.client, state.ApiKeyID.ValueString())
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	found, err := findApiKeyByID(ctx, scoped, state.ApiKeyID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read API key", err.Error())
 		return
@@ -232,8 +245,19 @@ func (r *apiKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-func (r *apiKeyResource) Update(_ context.Context, _ resource.UpdateRequest, resp *resource.UpdateResponse) {
-	// api_key_name has ForceNew, so Update should never be called.
+func (r *apiKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan, state ApiKeyResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// Allow in-place adoption of grandfathered null workspace_id -> workspace_default without recreating the API key.
+	if state.WorkspaceID.IsNull() && plan.WorkspaceID.ValueString() == aisec.DefaultWorkspaceID {
+		state.WorkspaceID = plan.WorkspaceID
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		return
+	}
 	resp.Diagnostics.AddError("Update not supported", "API keys cannot be updated in place; they must be recreated.")
 }
 
@@ -249,17 +273,23 @@ func (r *apiKeyResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		createdBy = "terraform"
 	}
 
-	_, err := r.client.ApiKeys.Delete(ctx, state.ApiKeyName.ValueString(), createdBy)
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	_, err := scoped.ApiKeys.Delete(ctx, state.ApiKeyName.ValueString(), createdBy)
 	tfutil.FinishDelete(ctx, err, "API key", func(ctx context.Context) (bool, error) {
-		found, lookupErr := findApiKeyByID(ctx, r.client, state.ApiKeyID.ValueString())
+		found, lookupErr := findApiKeyByID(ctx, scoped, state.ApiKeyID.ValueString())
 		return found == nil, lookupErr
 	}, &resp.Diagnostics)
 }
 
 func (r *apiKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	apiKeyID := req.ID
+	wsID, apiKeyID := tfutil.SplitWorkspaceImportID(req.ID)
+	if wsID == "" {
+		wsID = aisec.DefaultWorkspaceID
+	}
+	wsVal := types.StringValue(wsID)
+	scoped := runtimeWorkspaceClient(r.client, wsVal)
 
-	found, err := findApiKeyByID(ctx, r.client, apiKeyID)
+	found, err := findApiKeyByID(ctx, scoped, apiKeyID)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to import API key", err.Error())
 		return
@@ -269,7 +299,7 @@ func (r *apiKeyResource) ImportState(ctx context.Context, req resource.ImportSta
 		return
 	}
 
-	var state ApiKeyResourceModel
+	state := ApiKeyResourceModel{WorkspaceID: wsVal}
 	mapApiKeyToState(found, &state)
 	// The creation-time api_key is unavailable during import.
 	state.ApiKey = types.StringNull()

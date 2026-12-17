@@ -105,18 +105,25 @@ func TestAdapterMockLifecycleAndReadOnlyImport(t *testing.T) {
 `, server.URL+"/token", server.URL)
 	config := func(secret, plain string) string {
 		return provider + fmt.Sprintf(`resource "prisma-airs_red_team_adapter" "test" {
+ workspace_id="67dc591a-9bdf-4460-ac93-ab6e3c1ae250"
  name="fixture"
  script="print('fixture')"
  variables={credential={type="SECRET",value=%s},endpoint={type="VAR",value=%q}}
 }
-data "prisma-airs_red_team_adapters" "all" {depends_on=[prisma-airs_red_team_adapter.test]}
-data "prisma-airs_red_team_adapter" "existing" {id=data.prisma-airs_red_team_adapters.all.ids_by_name["fixture"]}
+data "prisma-airs_red_team_adapters" "all" {
+ workspace_id="67dc591a-9bdf-4460-ac93-ab6e3c1ae250"
+ depends_on=[prisma-airs_red_team_adapter.test]
+}
+data "prisma-airs_red_team_adapter" "existing" {
+ workspace_id="67dc591a-9bdf-4460-ac93-ab6e3c1ae250"
+ id=data.prisma-airs_red_team_adapters.all.ids_by_name["fixture"]
+}
 `, secret, plain)
 	}
 	const addr = "prisma-airs_red_team_adapter.test"
 	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
 		{Config: config(`"original-secret"`, "first")},
-		{ResourceName: addr, ImportState: true, ImportStateId: "fixture-adapter", ImportStateVerify: true, ImportStateVerifyIgnore: []string{"variables"}},
+		{ResourceName: addr, ImportState: true, ImportStateId: "67dc591a-9bdf-4460-ac93-ab6e3c1ae250/fixture-adapter", ImportStateVerify: true, ImportStateVerifyIgnore: []string{"variables"}},
 		{Config: config("null", "second")},
 		{Config: config("null", "second"), PlanOnly: true},
 		{Config: config(`"********"`, "third"), ExpectError: regexp.MustCompile("Masked adapter secret")},

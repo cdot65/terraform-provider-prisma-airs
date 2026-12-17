@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 
+	"github.com/cdot65/prisma-airs-go/aisec"
 	airsruntime "github.com/cdot65/prisma-airs-go/aisec/runtime"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -20,6 +21,7 @@ import (
 var (
 	_ resource.Resource                = &customTopicResource{}
 	_ resource.ResourceWithImportState = &customTopicResource{}
+	_ resource.ResourceWithModifyPlan  = &customTopicResource{}
 )
 
 func NewCustomTopicResource() resource.Resource {
@@ -32,6 +34,7 @@ type customTopicResource struct {
 
 type CustomTopicResourceModel struct {
 	ID          types.String `tfsdk:"id"`
+	WorkspaceID types.String `tfsdk:"workspace_id"`
 	TopicID     types.String `tfsdk:"topic_id"`
 	TopicName   types.String `tfsdk:"topic_name"`
 	Description types.String `tfsdk:"description"`
@@ -55,6 +58,10 @@ func (r *customTopicResource) Schema(_ context.Context, _ resource.SchemaRequest
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
+				"AIRS workspace ID (UUID or \"workspace_default\") scoping this custom topic. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				aisec.DefaultWorkspaceID,
+			),
 			"topic_id": schema.StringAttribute{
 				Computed:    true,
 				Description: "The unique identifier of the topic.",
@@ -101,6 +108,10 @@ func (r *customTopicResource) Configure(_ context.Context, req resource.Configur
 	r.client = client
 }
 
+func (r *customTopicResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	tfutil.RequireWorkspaceIDOnCreate(ctx, req, resp, "runtime custom topic")
+}
+
 func (r *customTopicResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan CustomTopicResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -122,7 +133,8 @@ func (r *customTopicResource) Create(ctx context.Context, req resource.CreateReq
 		createReq.Examples = examples
 	}
 
-	topic, err := r.client.Topics.Create(ctx, createReq)
+	scoped := runtimeWorkspaceClient(r.client, plan.WorkspaceID)
+	topic, err := scoped.Topics.Create(ctx, createReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to create custom topic", err.Error())
 		return
@@ -140,7 +152,8 @@ func (r *customTopicResource) Read(ctx context.Context, req resource.ReadRequest
 	}
 
 	// There is no single-topic GET; page through the list and filter by ID.
-	found, err := findTopicByID(ctx, r.client, state.TopicID.ValueString())
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	found, err := findTopicByID(ctx, scoped, state.TopicID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read custom topic", err.Error())
 		return
@@ -181,7 +194,8 @@ func (r *customTopicResource) Update(ctx context.Context, req resource.UpdateReq
 		}
 	}
 
-	topic, err := r.client.Topics.UpdateFields(ctx, state.TopicID.ValueString(), updateReq)
+	scoped := runtimeWorkspaceClient(r.client, plan.WorkspaceID)
+	topic, err := scoped.Topics.UpdateFields(ctx, state.TopicID.ValueString(), updateReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to update custom topic", err.Error())
 		return
@@ -198,17 +212,23 @@ func (r *customTopicResource) Delete(ctx context.Context, req resource.DeleteReq
 		return
 	}
 
-	_, err := r.client.Topics.ForceDelete(ctx, state.TopicID.ValueString(), "terraform")
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	_, err := scoped.Topics.ForceDelete(ctx, state.TopicID.ValueString(), "terraform")
 	tfutil.FinishDelete(ctx, err, "custom topic", func(ctx context.Context) (bool, error) {
-		found, lookupErr := findTopicByID(ctx, r.client, state.TopicID.ValueString())
+		found, lookupErr := findTopicByID(ctx, scoped, state.TopicID.ValueString())
 		return found == nil, lookupErr
 	}, &resp.Diagnostics)
 }
 
 func (r *customTopicResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	topicID := req.ID
+	wsID, topicID := tfutil.SplitWorkspaceImportID(req.ID)
+	if wsID == "" {
+		wsID = aisec.DefaultWorkspaceID
+	}
+	wsVal := types.StringValue(wsID)
+	scoped := runtimeWorkspaceClient(r.client, wsVal)
 
-	found, err := findTopicByID(ctx, r.client, topicID)
+	found, err := findTopicByID(ctx, scoped, topicID)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to import custom topic", err.Error())
 		return
@@ -218,7 +238,7 @@ func (r *customTopicResource) ImportState(ctx context.Context, req resource.Impo
 		return
 	}
 
-	var state CustomTopicResourceModel
+	state := CustomTopicResourceModel{WorkspaceID: wsVal}
 	mapTopicToState(ctx, found, &state, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

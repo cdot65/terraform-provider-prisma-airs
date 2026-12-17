@@ -15,6 +15,14 @@ type client struct {
 	sdk          *gateway.Client
 	organisation string
 }
+
+func (c *client) sdkForWorkspace(workspaceID string) *gateway.Client {
+	if workspaceID == "" {
+		return c.sdk
+	}
+	return c.sdk.WithWorkspace(workspaceID)
+}
+
 type document map[string]any
 
 func decodeDocument(v any) (document, error) {

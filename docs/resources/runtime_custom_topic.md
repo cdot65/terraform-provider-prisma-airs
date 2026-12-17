@@ -63,3 +63,4 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `topic_id` | `string` | computed | — | The unique identifier of the topic. |
 | `topic_name` | `string` | required | — | Name of the custom topic. |
 | `updated_at` | `string` | computed | — | Last update timestamp. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID (UUID or "workspace_default") scoping this custom topic. Required for new resources; existing state without workspace_id remains grandfathered in place. |

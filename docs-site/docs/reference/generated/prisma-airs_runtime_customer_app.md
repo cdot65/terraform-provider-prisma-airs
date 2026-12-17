@@ -23,3 +23,4 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `status` | `string` | computed | — | App status. |
 | `tsg_id` | `string` | computed | — | Tenant service group ID. |
 | `updated_by` | `string` | optional | — | Identity of the user updating the app. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID (UUID or "workspace_default") scoping this customer app. Optional for grandfathered state; supply <workspace_id>/<app_name> when importing workspace-scoped apps. |

@@ -26,3 +26,4 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `rotation_time_interval` | `number` | required | — | Rotation interval value (e.g. 90 for 90 days). |
 | `rotation_time_unit` | `string` | required | — | Rotation time unit (days, months). |
 | `status` | `string` | computed | — | API key status. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID (UUID or "workspace_default") scoping this Runtime API key. Required for new resources; existing state without workspace_id remains grandfathered in place. |
