@@ -691,7 +691,7 @@ func TestRefreshShowsRemoteOptionalClearsButRetainsKnownOmission(t *testing.T) {
 
 func TestUnpagedDiscoveryWarnsAboutIncompleteInventory(t *testing.T) {
 	d := gatewayDataSource{definition: resourceDefinition(t, "config")}
-	d.definition.list = func(context.Context, *client, string, int64, int64) ([]document, int64, error) {
+	d.definition.list = func(context.Context, *client, string, int64, int64, *string) ([]document, int64, error) {
 		return []document{{"id": "owned"}}, 2, nil
 	}
 	var s datasource.SchemaResponse

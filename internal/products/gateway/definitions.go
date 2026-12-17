@@ -63,7 +63,7 @@ func definitions() []definition {
 			_, e := c.sdkForWorkspace(w).Configs.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, w string, _, _ int64) ([]document, int64, error) {
+		list: func(ctx context.Context, c *client, w string, _, _ int64, _ *string) ([]document, int64, error) {
 			return listSDK(c.sdkForWorkspace(w).Configs.List(ctx, s.ConfigsListOptions{WorkspaceID: w}))
 		},
 	}
@@ -88,7 +88,7 @@ func definitions() []definition {
 				})
 			}
 			d.delete = func(ctx context.Context, c *client, id, _ string) error { return c.sdk.OrgGuardrails.Delete(ctx, id) }
-			d.list = func(ctx context.Context, c *client, _ string, size, page int64) ([]document, int64, error) {
+			d.list = func(ctx context.Context, c *client, _ string, size, page int64, _ *string) ([]document, int64, error) {
 				return listSDK(c.sdk.OrgGuardrails.List(ctx, s.OrgGuardrailsListOptions{PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 			}
 		} else {
@@ -107,14 +107,27 @@ func definitions() []definition {
 			d.delete = func(ctx context.Context, c *client, id, w string) error {
 				return c.sdkForWorkspace(w).Guardrails.Delete(ctx, id)
 			}
-			d.list = func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
+			d.list = func(ctx context.Context, c *client, w string, size, page int64, _ *string) ([]document, int64, error) {
 				return listSDK(c.sdkForWorkspace(w).Guardrails.List(ctx, s.GuardrailsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 			}
 		}
 		result = append(result, d)
 	}
-	result = append(result, definition{name: "integration", description: "Manages an organisation-level Gateway AI-provider integration. Sensitive desired settings survive masked reads. Use a separate integration_workspace_binding before creating workspace providers.", pagination: true,
-		fields: common(map[string]field{"name": required("string", "Integration name."), "ai_provider_id": immutable("string", "AI provider family UUID from the Gateway catalog."), "key": secret("string", "Desired upstream provider credential; not recoverable on import."), "description": optional("string", "Integration description; an empty string clears it."), "configurations": secret("object", "Native HCL provider settings; masked reads cannot detect arbitrary credential/configuration drift."), "secret_mappings": optional("array", "Native HCL mappings: target_field, secret_reference_id and optional secret_key/value_format."), "pricing_adjustments": optional("object", "Native HCL pricing adjustments.")}, false),
+	result = append(result, definition{name: "integration", description: "Manages an organisation-level Gateway AI-provider integration. Sensitive desired settings survive masked reads. Use a separate integration_workspace_binding before creating workspace providers.", pagination: true, tagsFilter: true,
+		fields: func() map[string]field {
+			f := common(map[string]field{
+				"name":                required("string", "Integration name."),
+				"ai_provider_id":      immutable("string", "AI provider family UUID from the Gateway catalog."),
+				"key":                 secret("string", "Desired upstream provider credential; not recoverable on import."),
+				"description":         optional("string", "Integration description; an empty string clears it."),
+				"configurations":      secret("object", "Native HCL provider settings; masked reads cannot detect arbitrary credential/configuration drift."),
+				"secret_mappings":     optional("array", "Native HCL mappings: target_field, secret_reference_id and optional secret_key/value_format."),
+				"pricing_adjustments": optional("object", "Native HCL pricing adjustments."),
+				"tags":                {kind: "string_map", description: "Optional key-value tags. Removing a previously configured map clears tags remotely."},
+			}, false)
+			f["slug"] = field{kind: "string", immutable: true, description: "Optional caller-chosen immutable integration slug on create; server-assigned when omitted."}
+			return f
+		}(),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
 			b["create_default_provider"] = false
 			return writeSDK(ctx, b, c.sdk.Integrations.Create)
@@ -131,11 +144,21 @@ func definitions() []definition {
 			_, e := c.sdk.Integrations.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, _ string, size, page int64) ([]document, int64, error) {
-			return listSDK(c.sdk.Integrations.List(ctx, s.IntegrationsListOptions{PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+		list: func(ctx context.Context, c *client, _ string, size, page int64, tags *string) ([]document, int64, error) {
+			return listSDK(c.sdk.Integrations.List(ctx, s.IntegrationsListOptions{PageSize: ptr(size), CurrentPage: ptr(page - 1), Tags: tags}))
 		},
 	}, definition{name: "provider", description: "Manages a workspace provider backed by an organisation integration. Establish an integration_workspace_binding first. Import uses workspace_uuid/provider_uuid.", workspace: true, pagination: true, scopedImport: true,
-		fields: common(map[string]field{"name": required("string", "Provider name."), "integration_id": immutable("string", "Bound organisation integration UUID."), "note": optional("string", "Provider note; an empty string clears it."), "usage_limits": optional("usage_settings", "Provider usage limit settings, represented as native HCL attributes."), "expires_at": optional("timestamp", "RFC 3339 expiry timestamp; equivalent offsets and precision are preserved on refresh. Removing this setting does not clear a remote expiry.")}, true),
+		fields: func() map[string]field {
+			f := common(map[string]field{
+				"name":           required("string", "Provider name."),
+				"integration_id": immutable("string", "Bound organisation integration UUID."),
+				"note":           optional("string", "Provider note; an empty string clears it."),
+				"usage_limits":   optional("usage_settings", "Provider usage limit settings, represented as native HCL attributes."),
+				"expires_at":     optional("timestamp", "RFC 3339 expiry timestamp; equivalent offsets and precision are preserved on refresh. Removing this setting does not clear a remote expiry."),
+			}, true)
+			f["slug"] = field{kind: "string", immutable: true, description: "Optional caller-chosen immutable provider slug on create; server-assigned when omitted."}
+			return f
+		}(),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
 			w, _ := b["workspace_id"].(string)
 			return writeSDK(ctx, b, c.sdkForWorkspace(w).Providers.Create)
@@ -152,11 +175,11 @@ func definitions() []definition {
 			_, e := c.sdkForWorkspace(w).Providers.Delete(ctx, id, s.ProvidersDeleteOptions{WorkspaceID: ptr(w)})
 			return e
 		},
-		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
+		list: func(ctx context.Context, c *client, w string, size, page int64, _ *string) ([]document, int64, error) {
 			return listSDK(c.sdkForWorkspace(w).Providers.List(ctx, s.ProvidersListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
-	}, definition{name: "mcp_integration", description: "Manages an organisation MCP integration. Sensitive native configuration is desired input, never replaced by masked reads. Workspace access uses a separate mcp_integration_workspace_binding.", pagination: true,
-		fields: common(map[string]field{"name": required("string", "MCP integration name."), "description": optional("string", "Description; an empty string clears it."), "url": required("string", "MCP endpoint URL."), "auth_type": required("string", "MCP authentication type."), "transport": required("string", "MCP transport type."), "configurations": secret("object", "Native HCL desired connection settings; arbitrary masked configuration drift cannot be detected."), "secret_mappings": optional("array", "Native HCL secret reference mappings.")}, false),
+	}, definition{name: "mcp_integration", description: "Manages an organisation MCP integration. Sensitive native configuration is desired input, never replaced by masked reads. Workspace access uses a separate mcp_integration_workspace_binding.", pagination: true, tagsFilter: true,
+		fields: common(map[string]field{"name": required("string", "MCP integration name."), "description": optional("string", "Description; an empty string clears it."), "url": required("string", "MCP endpoint URL."), "auth_type": required("string", "MCP authentication type."), "transport": required("string", "MCP transport type."), "configurations": secret("object", "Native HCL desired connection settings; arbitrary masked configuration drift cannot be detected."), "secret_mappings": optional("array", "Native HCL secret reference mappings."), "tags": {kind: "string_map", description: "Optional key-value tags. Removing a previously configured map clears tags remotely."}}, false),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
 			return writeSDK(ctx, b, c.sdk.MCPIntegrations.Create)
 		},
@@ -172,11 +195,11 @@ func definitions() []definition {
 			_, e := c.sdk.MCPIntegrations.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, _ string, size, page int64) ([]document, int64, error) {
-			return listSDK(c.sdk.MCPIntegrations.List(ctx, s.MCPIntegrationsListOptions{PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+		list: func(ctx context.Context, c *client, _ string, size, page int64, tags *string) ([]document, int64, error) {
+			return listSDK(c.sdk.MCPIntegrations.List(ctx, s.MCPIntegrationsListOptions{PageSize: ptr(size), CurrentPage: ptr(page - 1), Tags: tags}))
 		},
-	}, definition{name: "mcp_server", description: "Manages a workspace MCP server backed by a bound organisation MCP integration. Connectivity tests and connection termination are operational and are not run automatically.", workspace: true, pagination: true, scopedImport: true,
-		fields: common(map[string]field{"name": required("string", "Server name."), "description": optional("string", "Description; an empty string clears it."), "mcp_integration_id": immutable("string", "Bound organisation MCP integration UUID.")}, true),
+	}, definition{name: "mcp_server", description: "Manages a workspace MCP server backed by a bound organisation MCP integration. Connectivity tests and connection termination are operational and are not run automatically.", workspace: true, pagination: true, scopedImport: true, tagsFilter: true,
+		fields: common(map[string]field{"name": required("string", "Server name."), "description": optional("string", "Description; an empty string clears it."), "mcp_integration_id": immutable("string", "Bound organisation MCP integration UUID."), "tags": {kind: "string_map", description: "Optional key-value tags. Removing a previously configured map clears tags remotely."}}, true),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
 			w, _ := b["workspace_id"].(string)
 			return writeSDK(ctx, b, c.sdkForWorkspace(w).MCPServers.Create)
@@ -193,8 +216,8 @@ func definitions() []definition {
 			_, e := c.sdkForWorkspace(w).MCPServers.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
-			return listSDK(c.sdkForWorkspace(w).MCPServers.List(ctx, s.MCPServersListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+		list: func(ctx context.Context, c *client, w string, size, page int64, tags *string) ([]document, int64, error) {
+			return listSDK(c.sdkForWorkspace(w).MCPServers.List(ctx, s.MCPServersListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1), Tags: tags}))
 		},
 	})
 	for _, kind := range []gw.APIKeyKind{gw.APIKeyService, gw.APIKeyUser} {
@@ -224,7 +247,7 @@ func definitions() []definition {
 				_, e := c.sdk.APIKeys.DeleteForKind(ctx, kind, id)
 				return e
 			},
-			list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
+			list: func(ctx context.Context, c *client, w string, size, page int64, _ *string) ([]document, int64, error) {
 				return listSDK(c.sdk.APIKeys.ListForKind(ctx, kind, s.APIKeysListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 			},
 		})
@@ -247,7 +270,7 @@ func definitions() []definition {
 			_, e := c.sdkForWorkspace(w).UsageLimits.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
+		list: func(ctx context.Context, c *client, w string, size, page int64, _ *string) ([]document, int64, error) {
 			return listSDK(c.sdkForWorkspace(w).UsageLimits.List(ctx, s.UsageLimitsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
 	}, definition{name: "rate_limit", description: "Manages a Gateway rate policy without sending traffic. Type, target and grouping are immutable.", workspace: true, pagination: true,
@@ -268,7 +291,7 @@ func definitions() []definition {
 			_, e := c.sdkForWorkspace(w).RateLimits.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
+		list: func(ctx context.Context, c *client, w string, size, page int64, _ *string) ([]document, int64, error) {
 			return listSDK(c.sdkForWorkspace(w).RateLimits.List(ctx, s.RateLimitsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
 	}, definition{name: "secret_reference", description: "Manages an external secret reference, not the upstream secret itself. Sensitive desired auth is retained through masked reads and cannot be recovered by import.", pagination: true,
@@ -288,7 +311,7 @@ func definitions() []definition {
 			_, e := c.sdk.SecretReferences.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, _ string, size, page int64) ([]document, int64, error) {
+		list: func(ctx context.Context, c *client, _ string, size, page int64, _ *string) ([]document, int64, error) {
 			return listSDK(c.sdk.SecretReferences.List(ctx, s.SecretReferencesListOptions{PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
 	}, definition{name: "deployment", description: "Manages a Gateway deployment registration. Destroy archives and verifies lifecycle status. It does not provision infrastructure, connect it, rotate auth or change an existing default deployment automatically.",
@@ -308,7 +331,7 @@ func definitions() []definition {
 			_, e := c.sdk.Deployments.Delete(ctx, id)
 			return e
 		},
-		list: func(ctx context.Context, c *client, _ string, size, page int64) ([]document, int64, error) {
+		list: func(ctx context.Context, c *client, _ string, size, page int64, _ *string) ([]document, int64, error) {
 			return listSDK(c.sdk.Deployments.List(ctx, s.DeploymentsListOptions{}))
 		},
 	})
