@@ -1,5 +1,6 @@
 # Policy: Combine strict blocking with DLP and URL controls.
 resource "prisma-airs_runtime_security_profile" "high_security" {
+  workspace_id = var.workspace_scope_name
   profile_name = "${var.profile_prefix}InfoSec - AI Firewall - Strict"
 
   ai_security_profile {
@@ -154,6 +155,7 @@ resource "prisma-airs_runtime_security_profile" "high_security" {
 
 # Policy: Limit agent topics and mask detected data leaks.
 resource "prisma-airs_runtime_security_profile" "truffles_agent" {
+  workspace_id = var.workspace_scope_name
   profile_name = "${var.profile_prefix}Truffles - Agent Security - Moderate"
 
   ai_security_profile {
@@ -241,6 +243,7 @@ resource "prisma-airs_runtime_security_profile" "truffles_agent" {
 
 # Policy: Scope recipe extraction topics and moderate toxic content.
 resource "prisma-airs_runtime_security_profile" "recipe_extractor" {
+  workspace_id = var.workspace_scope_name
   profile_name = "${var.profile_prefix}Truffles - Recipe Extractor - Moderate"
 
   ai_security_profile {
@@ -303,6 +306,7 @@ resource "prisma-airs_runtime_security_profile" "recipe_extractor" {
 
 # Policy: Apply strict content and data-leak controls to a code assistant.
 resource "prisma-airs_runtime_security_profile" "cursor_ide" {
+  workspace_id = var.workspace_scope_name
   profile_name = "${var.profile_prefix}InfoSec - Code Assistant - Strict"
 
   ai_security_profile {
@@ -373,6 +377,7 @@ resource "prisma-airs_runtime_security_profile" "cursor_ide" {
 
 # Policy: Keep Slack moderation focused on injection and malicious URLs.
 resource "prisma-airs_runtime_security_profile" "slack_moderation" {
+  workspace_id = var.workspace_scope_name
   profile_name = "${var.profile_prefix}OpenClaw - Slack Moderation - Moderate"
 
   ai_security_profile {
@@ -404,6 +409,7 @@ resource "prisma-airs_runtime_security_profile" "slack_moderation" {
 
 # Policy: Reference an existing HIPAA DLP profile and topic controls.
 resource "prisma-airs_runtime_security_profile" "hipaa_compliance" {
+  workspace_id = var.workspace_scope_name
   profile_name = "${var.profile_prefix}OpenClaw - HIPAA Compliance - Strict"
 
   ai_security_profile {

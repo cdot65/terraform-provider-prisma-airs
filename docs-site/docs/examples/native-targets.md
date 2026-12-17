@@ -16,7 +16,7 @@ terraform {
   required_providers {
     prisma-airs = {
       source  = "cdot65/prisma-airs"
-      version = "~> 0.10.0"
+      version = "~> 0.14.0"
     }
   }
 }
@@ -24,7 +24,13 @@ terraform {
 # Authentication: Use the selected tenant credentials for this provider configuration.
 provider "prisma-airs" {}
 
-# Inputs: Supply environment-specific values; load sensitive values from your secret store.
+# Inputs: Supply workspace IAM scope_name and environment-specific credentials from your secret store.
+variable "workspace_scope_name" {
+  type        = string
+  default     = "workspace_default"
+  description = "AIRS workspace IAM scope_name (prisma-airs_workspace.<name>.scope_name or \"workspace_default\")."
+}
+
 variable "model_api_key" {
   type      = string
   sensitive = true
@@ -52,7 +58,8 @@ variable "app_token" {
 
 # OpenAI: Supply model credentials and match the chat payload.
 resource "prisma-airs_red_team_target" "openai" {
-  name = "terraform-openai"
+  workspace_id = var.workspace_scope_name
+  name         = "terraform-openai"
 
   openai {
     api_key    = var.model_api_key
@@ -83,7 +90,8 @@ resource "prisma-airs_red_team_target" "openai" {
 
 # Hugging Face: Match the model input and output templates.
 resource "prisma-airs_red_team_target" "hugging_face" {
-  name = "terraform-hugging-face"
+  workspace_id = var.workspace_scope_name
+  name         = "terraform-hugging-face"
 
   hugging_face {
     api_key    = var.model_api_key
@@ -103,7 +111,8 @@ resource "prisma-airs_red_team_target" "hugging_face" {
 
 # Databricks: Streaming responses require stop-key and stop-value settings.
 resource "prisma-airs_red_team_target" "databricks" {
-  name = "terraform-databricks"
+  workspace_id = var.workspace_scope_name
+  name         = "terraform-databricks"
 
   databricks {
     workspace_url = "https://workspace.cloud.databricks.com"
@@ -139,7 +148,8 @@ resource "prisma-airs_red_team_target" "databricks" {
 
 # Bedrock: Use model-service credentials distinct from management OAuth.
 resource "prisma-airs_red_team_target" "bedrock" {
-  name = "terraform-bedrock"
+  workspace_id = var.workspace_scope_name
+  name         = "terraform-bedrock"
 
   bedrock {
     access_id     = var.aws_access_id
@@ -179,7 +189,8 @@ resource "prisma-airs_red_team_target" "bedrock" {
 
 # Custom endpoint: Describe the request and response payloads you control.
 resource "prisma-airs_red_team_target" "custom" {
-  name = "terraform-custom"
+  workspace_id = var.workspace_scope_name
+  name         = "terraform-custom"
 
   custom {
     api_endpoint = "https://app.example.com/chat"
@@ -198,7 +209,8 @@ resource "prisma-airs_red_team_target" "custom" {
 
 # REST: Preserve false, zero, and null values in native payload objects.
 resource "prisma-airs_red_team_target" "rest" {
-  name = "terraform-rest"
+  workspace_id = var.workspace_scope_name
+  name         = "terraform-rest"
 
   rest {
     api_endpoint = "https://app.example.com/chat"
@@ -230,7 +242,8 @@ resource "prisma-airs_red_team_target" "rest" {
 
 # Streaming: Describe incremental output and the event that ends the response.
 resource "prisma-airs_red_team_target" "streaming" {
-  name = "terraform-streaming"
+  workspace_id = var.workspace_scope_name
+  name         = "terraform-streaming"
 
   streaming {
     api_endpoint = "https://app.example.com/stream"

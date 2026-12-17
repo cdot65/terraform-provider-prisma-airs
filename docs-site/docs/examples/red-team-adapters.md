@@ -23,7 +23,7 @@ terraform {
   required_providers {
     prisma-airs = {
       source  = "cdot65/prisma-airs"
-      version = "~> 0.12.0"
+      version = "~> 0.14.0"
     }
   }
 }
@@ -32,6 +32,12 @@ terraform {
 provider "prisma-airs" {}
 
 # Inputs: Activation is explicit because it executes the script.
+variable "workspace_scope_name" {
+  type        = string
+  default     = "workspace_default"
+  description = "AIRS workspace IAM scope_name (prisma-airs_workspace.<name>.scope_name or \"workspace_default\")."
+}
+
 variable "activate" {
   type    = bool
   default = false
@@ -44,6 +50,7 @@ variable "network_broker_channel_uuid" {
 
 # Adapter: Encode the Python file internally and save a draft by default.
 resource "prisma-airs_red_team_adapter" "example" {
+  workspace_id                = var.workspace_scope_name
   name                        = "terraform-adapter-example"
   script                      = file("${path.module}/adapter.py")
   validate                    = var.activate
@@ -61,6 +68,7 @@ resource "prisma-airs_red_team_adapter" "example" {
 # Target: Register only after deliberate adapter activation succeeds.
 resource "prisma-airs_red_team_target" "example" {
   count                       = var.activate ? 1 : 0
+  workspace_id                = var.workspace_scope_name
   name                        = "terraform-adapter-target"
   target_type                 = "APPLICATION"
   api_endpoint_type           = "NETWORK_BROKER"

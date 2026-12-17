@@ -1,60 +1,31 @@
-# Model Security
+# Model Security Example
 
-Creates two independently named Hugging Face model-security groups and reads the existing rule catalog. This configures collections; it does not scan a model.
+Demonstrates both the recommended unified Supply Chain Security Group (`prisma-airs_supply_chain_group`) and standalone Model Security groups (`prisma-airs_supply_chain_model_security_group`) in provider `v0.14.0+`:
 
-## Resources
+- `prisma-airs_supply_chain_group` with `HUGGING_FACE` and `S3` MODEL children (clean orphan-free lifecycle)
+- `data.prisma-airs_supply_chain_group_rule_instances` (`artifact_type = "MODEL"`) + `prisma-airs_supply_chain_group_rule`
+- `prisma-airs_supply_chain_model_security_group` (replaces deprecated `prisma-airs_supply_chain_security_group`)
+- `data.prisma-airs_supply_chain_security_rules`, `data.prisma-airs_supply_chain_artifacts`, and `data.prisma-airs_supply_chain_artifact_scans` filtered to `MODEL` artifacts
 
-| Resource | Source | Description |
-|----------|--------|-------------|
-| `hugging_face` | Hugging Face Hub | Monitor for supply chain attacks, malicious weights |
-| `custom_models` | Hugging Face Hub | Second collection; the legacy Terraform address is retained |
+## Migrating from Deprecated `prisma-airs_supply_chain_security_group`
 
-## Data Sources
+Add a declarative `moved` block (Terraform 1.8+) to migrate existing state in place with zero remote changes:
 
-| Data Source | Description |
-|-------------|-------------|
-| `prisma-airs_supply_chain_security_rules.all` | All model security rules |
+```hcl
+moved {
+  from = prisma-airs_supply_chain_security_group.hugging_face
+  to   = prisma-airs_supply_chain_model_security_group.hugging_face
+}
+```
 
-## Before you start
+> **Upstream lifecycle note:** Destroying a standalone `prisma-airs_supply_chain_model_security_group` (`/v1/security-groups`) deletes the MODEL child while leaving PANW's auto-created companion wrapper SCSG active. For new deployments, prefer `prisma-airs_supply_chain_group`.
 
-Use a tenant with Model Security enabled. Both groups declare `source_type = "HUGGING_FACE"`; choose distinct names for the collections you intend to manage.
-
-Load `PANW_MGMT_CLIENT_ID`, `PANW_MGMT_CLIENT_SECRET`, and `PANW_MGMT_TSG_ID` from your secret store into the environment. See the [authentication guide](https://cdot65.github.io/terraform-provider-prisma-airs/getting-started/authentication/).
-
-Copy `terraform.tfvars.example` to `terraform.tfvars` and set `group_prefix` to distinguish your example resources.
-
-## Apply and inspect
+## Usage
 
 ```bash
+cp terraform.tfvars.example terraform.tfvars
 terraform init
 terraform validate
-terraform plan -out=create.tfplan
-terraform apply create.tfplan
-terraform output
+terraform plan -out=model-security.tfplan
+terraform apply model-security.tfplan
 ```
-
-After editing the configuration, review another saved plan before applying it. An unchanged `terraform plan -detailed-exitcode` should exit 0.
-
-Outputs expose the group IDs and catalog rule count. Change names or descriptions to practice updates. Changing `source_type` replaces a group.
-
-## Clean up
-
-Use the same inputs, credentials, and state to remove the owned resources:
-
-```bash
-terraform plan -destroy -out=cleanup.tfplan
-terraform apply cleanup.tfplan
-```
-
-Deleted groups remain visible as tombstones in the service. For the broader workflow, use the [public Supply Chain Security project](https://github.com/cdot65/prisma-airs-terraform-examples/tree/main/examples/ai-supply-chain-security).
-
-## Files
-
-| File | Purpose |
-|------|---------|
-| `main.tf` | Provider configuration |
-| `variables.tf` | Variable declarations |
-| `terraform.tfvars.example` | Example variable values (copy to `terraform.tfvars`) |
-| `groups.tf` | Model security group resources |
-| `data.tf` | Model security rules data source |
-| `outputs.tf` | Group IDs, names, state, and rule count |

@@ -1,0 +1,4 @@
+name_prefix               = "tf-platform-dev"
+managed_scope_name        = "tf_platform_dev_apps"
+workspace_admin_principal = "airs-automation@1234567890.iam.panserviceaccount.com"
+workspace_admin_role      = "superuser"

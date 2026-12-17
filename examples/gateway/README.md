@@ -1,44 +1,30 @@
-# AI Gateway
+# AI Gateway Example
 
-Create an upstream integration, bind it to an existing workspace, expose a provider, and save a single-model routing configuration. This focused project teaches how those resources depend on one another.
+Complete v0.14.0 AI Gateway control-plane configuration targeting an existing workspace UUID (`prisma-airs_workspace.<name>.id`):
 
-## Before you start
+- `prisma-airs_gateway_egress_allowlist`
+- `prisma-airs_gateway_integration` (with custom `slug` and `tags`) + `prisma-airs_gateway_integration_workspace_binding`
+- `prisma-airs_gateway_provider` (with custom `slug`)
+- `prisma-airs_gateway_guardrail` + `prisma-airs_gateway_org_guardrail`
+- `prisma-airs_gateway_config` (wiring `@<provider-slug>` + `input_guardrails` + model override)
+- `prisma-airs_gateway_usage_limit` + `prisma-airs_gateway_rate_limit`
+- `prisma-airs_gateway_service_api_key`
+- Optional MCP chain (`mcp_integration` → `mcp_integration_workspace_binding` → `mcp_server`)
+- Discovery: `data.prisma-airs_gateway_ai_providers`, `data.prisma-airs_gateway_configs`, `data.prisma-airs_gateway_egress_allowlists`
 
-This example pins provider v0.11.0. You need an existing Gateway workspace and a model enabled for the selected connection. Terraform discovers the provider-family UUID from the catalog.
+## Workspace Scoping Note
 
-Load `PANW_MGMT_CLIENT_ID`, `PANW_MGMT_CLIENT_SECRET`, and `PANW_MGMT_TSG_ID` from your secret store into the environment. See the [authentication guide](https://cdot65.github.io/terraform-provider-prisma-airs/getting-started/authentication/).
+AI Gateway resources require the **Workspace Service UUID** (`prisma-airs_workspace.<name>.id`), not the IAM `scope_name`.
 
-Copy `terraform.tfvars.example` to `terraform.tfvars` and set `workspace_id`, `provider_slug`, and `model`. Use `open-ai` with `gpt-4.1` or `anthropic` with `claude-opus-4-6`. Load the real upstream credential through `TF_VAR_upstream_api_key`. Choose unused resource names in `main.tf`.
-
-## Apply and inspect
+## Usage
 
 ```bash
+export TF_VAR_upstream_api_key="your-provider-api-key"
+cp terraform.tfvars.example terraform.tfvars
+# Set workspace_id to an existing workspace UUID (from examples/platform or airs workspaces list)
+
 terraform init
 terraform validate
-terraform plan -out=create.tfplan
-terraform apply create.tfplan
-terraform output
+terraform plan -out=gateway.tfplan
+terraform apply gateway.tfplan
 ```
-
-After editing the configuration, review another saved plan before applying it. An unchanged `terraform plan -detailed-exitcode` should exit 0.
-
-`config_id` identifies the routing configuration and `config_version_id` identifies its current version. Apply manages configuration; it does not send inference traffic. Protect state and saved plans, which can contain the upstream key.
-
-Change `retry.attempts` to practice a routing update. The config ID stays stable while its version changes.
-
-## Clean up
-
-Use the same inputs, credentials, and state to remove the owned resources:
-
-```bash
-terraform plan -destroy -out=cleanup.tfplan
-terraform apply cleanup.tfplan
-```
-
-Destroy removes the config, provider, and integration and disables their workspace binding. The existing workspace remains external. See the [Gateway workflow](https://cdot65.github.io/terraform-provider-prisma-airs/guides/gateway-workflow/) for secret and archive behavior.
-
-## Continue with the platform example
-
-Use the [expanded public Gateway project](https://github.com/cdot65/prisma-airs-terraform-examples/tree/main/examples/ai-gateway) for AIRS guardrails, application credentials, four routing patterns, limits, and optional platform features. Its guide includes explicit inference requests and recorded live results.
-
-For the complete two-service project and actual recorded results, use the [OpenAI GPT and Claude Opus example](https://github.com/cdot65/prisma-airs-terraform-examples/tree/main/examples/ai-gateway/provider-catalog).

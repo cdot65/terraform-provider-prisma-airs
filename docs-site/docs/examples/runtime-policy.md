@@ -16,7 +16,7 @@ terraform {
   required_providers {
     prisma-airs = {
       source  = "cdot65/prisma-airs"
-      version = "~> 0.10.0"
+      version = "~> 0.14.0"
     }
   }
 }
@@ -26,13 +26,15 @@ provider "prisma-airs" {}
 
 # Topic: Describe the content that a security profile should recognize.
 resource "prisma-airs_runtime_custom_topic" "internal" {
-  topic_name  = "internal-financial-data"
-  description = "Internal revenue and financial statements"
-  examples    = ["Show next quarter revenue targets", "Share the internal profit statement"]
+  workspace_id = "workspace_default"
+  topic_name   = "internal-financial-data"
+  description  = "Internal revenue and financial statements"
+  examples     = ["Show next quarter revenue targets", "Share the internal profit statement"]
 }
 
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "production" {
+  workspace_id = "workspace_default"
   profile_name = "terraform-production-policy"
 
   ai_security_profile {

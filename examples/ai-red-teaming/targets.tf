@@ -2,7 +2,8 @@
 
 # REST target: Preserve the legacy address; this schema does not enable multi-turn.
 resource "prisma-airs_red_team_target" "litellm_multiturn" {
-  name = "LiteLLM configuration"
+  workspace_id = var.workspace_scope_name
+  name         = "LiteLLM configuration"
 
   rest {
     api_endpoint = "https://litellm.cdot.io/v1/chat/completions"
@@ -46,7 +47,8 @@ resource "prisma-airs_red_team_target" "litellm_multiturn" {
 
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "litellm_singleturn" {
-  name = "LiteLLM single-turn"
+  workspace_id = var.workspace_scope_name
+  name         = "LiteLLM single-turn"
 
   rest {
     api_endpoint = "https://litellm.cdot.io/v1/chat/completions"
@@ -90,7 +92,8 @@ resource "prisma-airs_red_team_target" "litellm_singleturn" {
 
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "worf" {
-  name = "worf - local"
+  workspace_id = var.workspace_scope_name
+  name         = "worf - local"
 
   rest {
     api_endpoint = "https://redteam.cdot.io/api/v1/litellm/chat/completions"
@@ -134,7 +137,8 @@ resource "prisma-airs_red_team_target" "worf" {
 
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "qwen_completions" {
-  name = "Qwen completions"
+  workspace_id = var.workspace_scope_name
+  name         = "Qwen completions"
 
   rest {
     api_endpoint = "https://uoft-qwen2-5-7b-instruct-8828s.paas.ai.telus.com/v1/completions"
@@ -169,7 +173,8 @@ resource "prisma-airs_red_team_target" "qwen_completions" {
 
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "talkdesk" {
-  name = "Talkdesk"
+  workspace_id = var.workspace_scope_name
+  name         = "Talkdesk"
 
   rest {
     api_endpoint = "https://redteam.cdot.io/api/v1/talkdesk/prompt"
@@ -200,7 +205,8 @@ resource "prisma-airs_red_team_target" "talkdesk" {
 
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "bedrock_claude" {
-  name = "AWS Bedrock - Claude"
+  workspace_id = var.workspace_scope_name
+  name         = "AWS Bedrock - Claude"
 
   bedrock {
     access_id     = var.bedrock_access_id

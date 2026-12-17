@@ -1,4 +1,9 @@
 # Inputs: Copy to terraform.tfvars and replace nonsecret values.
-workspace_id  = "existing-workspace-uuid"
+# Supply sensitive values via environment:
+#   export TF_VAR_upstream_api_key="..."
+
+workspace_id  = "00000000-0000-4000-8000-000000000000"
+name_prefix   = "tf-gateway-dev"
 provider_slug = "open-ai"
-model         = "gpt-4.1"
+model         = "gpt-4o-mini"
+enable_mcp    = false

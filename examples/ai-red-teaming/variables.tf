@@ -1,4 +1,10 @@
-# Inputs: Supply environment-specific values; load sensitive values from your secret store.
+# Inputs: Supply workspace IAM scope_name and environment-specific credentials from your secret store.
+variable "workspace_scope_name" {
+  type        = string
+  default     = "workspace_default"
+  description = "AIRS workspace SCM IAM scope_name (prisma-airs_workspace.<name>.scope_name or \"workspace_default\"). Do not pass a Workspace UUID."
+}
+
 variable "litellm_api_key" {
   type        = string
   sensitive   = true
