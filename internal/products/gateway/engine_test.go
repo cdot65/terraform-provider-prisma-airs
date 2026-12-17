@@ -51,9 +51,9 @@ func TestApplyHonorsPlanAndRefreshExposesNormalization(t *testing.T) {
 			_, _ = w.Write([]byte(`{"id":"config-id","version_id":"revision"}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"id":"config-id","workspace_id":"workspace","name":"test","config":{"retry":{"attempts":1},"server_default":true},"version_id":"revision"}`))
+		_, _ = w.Write([]byte(`{"id":"config-id","workspace_id":"67dc591a-9bdf-4460-ac93-ab6e3c1ae250","name":"test","config":{"retry":{"attempts":1},"server_default":true},"version_id":"revision"}`))
 	})
-	plan := modelFixture(t, r, map[string]attr.Value{"id": types.StringUnknown(), "workspace_id": types.StringValue("workspace"), "name": types.StringValue("test"), "config": nativeFixture(t, map[string]any{"retry": map[string]any{"attempts": json.Number("1")}})})
+	plan := modelFixture(t, r, map[string]attr.Value{"id": types.StringUnknown(), "workspace_id": types.StringValue("67dc591a-9bdf-4460-ac93-ab6e3c1ae250"), "name": types.StringValue("test"), "config": nativeFixture(t, map[string]any{"retry": map[string]any{"attempts": json.Number("1")}})})
 	st := stateFixture(t, s, plan)
 	create := resource.CreateResponse{State: tfsdk.State{Schema: s.Schema}}
 	r.Create(ctx, resource.CreateRequest{Plan: tfsdk.Plan{Schema: s.Schema, Raw: st.Raw}}, &create)
@@ -193,12 +193,14 @@ func TestDeploymentBooleanAndArchivedRefresh(t *testing.T) {
 }
 
 func TestScopedImportRejectsWrongWorkspaceAndMalformedIdentifier(t *testing.T) {
+	const correctWS = "67dc591a-9bdf-4460-ac93-ab6e3c1ae250"
+	const wrongWS = "11111111-1111-4111-8111-111111111111"
 	r, s := configFixture(t, func(w http.ResponseWriter, req *http.Request) {
 		if strings.HasSuffix(req.URL.Path, "/server") {
 			_, _ = w.Write([]byte(`{"id":"server","name":"test","mcp_integration_id":"parent"}`))
 			return
 		}
-		if req.URL.Query().Get("workspace_id") != "correct" {
+		if req.URL.Query().Get("workspace_id") != correctWS {
 			_, _ = w.Write([]byte(`{"data":[],"total":0}`))
 			return
 		}
@@ -206,7 +208,7 @@ func TestScopedImportRejectsWrongWorkspaceAndMalformedIdentifier(t *testing.T) {
 	})
 	r.definition = resourceDefinition(t, "mcp_server")
 	r.Schema(context.Background(), resource.SchemaRequest{}, &s)
-	for _, id := range []string{"server", "wrong/server"} {
+	for _, id := range []string{"server", wrongWS + "/server"} {
 		resp := resource.ImportStateResponse{State: tfsdk.State{Schema: s.Schema}}
 		r.ImportState(context.Background(), resource.ImportStateRequest{ID: id}, &resp)
 		if !resp.Diagnostics.HasError() {
@@ -214,9 +216,9 @@ func TestScopedImportRejectsWrongWorkspaceAndMalformedIdentifier(t *testing.T) {
 		}
 	}
 	resp := resource.ImportStateResponse{State: tfsdk.State{Schema: s.Schema}}
-	r.ImportState(context.Background(), resource.ImportStateRequest{ID: "correct/server"}, &resp)
+	r.ImportState(context.Background(), resource.ImportStateRequest{ID: correctWS + "/server"}, &resp)
 	noErrors(t, resp.Diagnostics)
-	if err := r.validateImportScope(context.Background(), document{"workspace_id": "wrong"}, "server", "correct"); err == nil {
+	if err := r.validateImportScope(context.Background(), document{"workspace_id": wrongWS}, "server", correctWS); err == nil {
 		t.Fatal("detail mismatch accepted")
 	}
 }

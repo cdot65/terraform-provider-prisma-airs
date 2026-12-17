@@ -4,6 +4,7 @@ import (
 	airsruntime "github.com/cdot65/prisma-airs-go/aisec/runtime"
 	"github.com/cdot65/prisma-airs-provider/internal/product"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 func Definition() product.Definition {
@@ -35,4 +36,11 @@ func Definition() product.Definition {
 
 func getMgmtClient(data any) (*airsruntime.Client, diag.Diagnostics) {
 	return product.Client[*airsruntime.Client](data, "runtime", "AI Runtime Security")
+}
+
+func runtimeWorkspaceClient(base *airsruntime.Client, ws types.String) *airsruntime.Client {
+	if !ws.IsNull() && !ws.IsUnknown() && ws.ValueString() != "" {
+		return base.WithWorkspace(ws.ValueString())
+	}
+	return base.WithDefaultWorkspace()
 }

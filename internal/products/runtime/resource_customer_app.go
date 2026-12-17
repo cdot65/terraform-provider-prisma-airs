@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 
+	"github.com/cdot65/prisma-airs-go/aisec"
 	airsruntime "github.com/cdot65/prisma-airs-go/aisec/runtime"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -31,6 +32,7 @@ type customerAppResource struct {
 
 type CustomerAppResourceModel struct {
 	ID               types.String `tfsdk:"id"`
+	WorkspaceID      types.String `tfsdk:"workspace_id"`
 	CustomerAppID    types.String `tfsdk:"customer_app_id"`
 	AppName          types.String `tfsdk:"app_name"`
 	TsgID            types.String `tfsdk:"tsg_id"`
@@ -60,6 +62,10 @@ func (r *customerAppResource) Schema(_ context.Context, _ resource.SchemaRequest
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
+				"AIRS workspace ID (UUID or \"workspace_default\") scoping this customer app. Optional for grandfathered state; supply <workspace_id>/<app_name> when importing workspace-scoped apps.",
+				aisec.DefaultWorkspaceID,
+			),
 			"customer_app_id": schema.StringAttribute{
 				Computed:    true,
 				Description: "The unique identifier of the customer app.",
@@ -160,7 +166,8 @@ func (r *customerAppResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	app, err := findCustomerAppByName(ctx, r.client, state.AppName.ValueString())
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	app, err := findCustomerAppByName(ctx, scoped, state.AppName.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read customer app", err.Error())
 		return
@@ -198,7 +205,8 @@ func (r *customerAppResource) Update(ctx context.Context, req resource.UpdateReq
 		UpdatedBy:     plan.UpdatedBy.ValueString(),
 	}
 
-	app, err := r.client.CustomerApps.Update(ctx, state.CustomerAppID.ValueString(), updateReq)
+	scoped := runtimeWorkspaceClient(r.client, plan.WorkspaceID)
+	app, err := scoped.CustomerApps.Update(ctx, state.CustomerAppID.ValueString(), updateReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to update customer app", err.Error())
 		return
@@ -207,7 +215,7 @@ func (r *customerAppResource) Update(ctx context.Context, req resource.UpdateReq
 	// Update receipts can contain fields absent from the supported list response.
 	// Reconcile against the same canonical source used by Read and import.
 	mapAppToState(app, &plan)
-	full, readErr := findCustomerAppByName(ctx, r.client, plan.AppName.ValueString())
+	full, readErr := findCustomerAppByName(ctx, scoped, plan.AppName.ValueString())
 	if readErr != nil {
 		resp.Diagnostics.AddError("Failed to refresh customer app after update", readErr.Error())
 	} else if full == nil {
@@ -231,17 +239,23 @@ func (r *customerAppResource) Delete(ctx context.Context, req resource.DeleteReq
 		updatedBy = "terraform"
 	}
 
-	_, err := r.client.CustomerApps.Delete(ctx, state.AppName.ValueString(), updatedBy)
+	scoped := runtimeWorkspaceClient(r.client, state.WorkspaceID)
+	_, err := scoped.CustomerApps.Delete(ctx, state.AppName.ValueString(), updatedBy)
 	tfutil.FinishDelete(ctx, err, "customer app", func(ctx context.Context) (bool, error) {
-		app, getErr := findCustomerAppByName(ctx, r.client, state.AppName.ValueString())
+		app, getErr := findCustomerAppByName(ctx, scoped, state.AppName.ValueString())
 		return app == nil, getErr
 	}, &resp.Diagnostics)
 }
 
 func (r *customerAppResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	appName := req.ID
+	wsID, appName := tfutil.SplitWorkspaceImportID(req.ID)
+	if wsID == "" {
+		wsID = aisec.DefaultWorkspaceID
+	}
+	wsVal := types.StringValue(wsID)
+	scoped := runtimeWorkspaceClient(r.client, wsVal)
 
-	app, err := findCustomerAppByName(ctx, r.client, appName)
+	app, err := findCustomerAppByName(ctx, scoped, appName)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to import customer app", err.Error())
 		return
@@ -252,7 +266,7 @@ func (r *customerAppResource) ImportState(ctx context.Context, req resource.Impo
 		return
 	}
 
-	var state CustomerAppResourceModel
+	state := CustomerAppResourceModel{WorkspaceID: wsVal}
 	mapAppToState(app, &state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

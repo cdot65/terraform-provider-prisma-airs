@@ -37,7 +37,7 @@ func TestRuntimeWorkspaceScopingAndCreateGate(t *testing.T) {
 		seenHeaders = append(seenHeaders, fmt.Sprintf("%s %s ws=%s", r.Method, r.URL.Path, ws))
 
 		switch {
-		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/custom-topics"):
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/mgmt/topic":
 			var b map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&b)
 			rec := map[string]any{
@@ -51,13 +51,13 @@ func TestRuntimeWorkspaceScopingAndCreateGate(t *testing.T) {
 			}
 			topics["topic-ws-1"] = rec
 			send(rec)
-		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/custom-topics"):
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/mgmt/topics/tsg/"):
 			items := make([]map[string]any, 0, len(topics))
 			for _, rec := range topics {
 				items = append(items, rec)
 			}
 			send(map[string]any{"custom_topics": items, "next_offset": 0})
-		case r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/custom-topics/"):
+		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/v1/mgmt/topic/uuid/"):
 			var b map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&b)
 			rec := topics["topic-ws-1"]
@@ -69,7 +69,7 @@ func TestRuntimeWorkspaceScopingAndCreateGate(t *testing.T) {
 			}
 			rec["last_modified_ts"] = "2026-10-04T00:00:00Z"
 			send(rec)
-		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/custom-topics/"):
+		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/v1/mgmt/topic/"):
 			delete(topics, "topic-ws-1")
 			send(map[string]any{"message": "deleted"})
 		default:
@@ -168,7 +168,7 @@ func TestRedTeamWorkspaceScopingCreateGateAndScopeErrors(t *testing.T) {
 		seenHeaders = append(seenHeaders, fmt.Sprintf("%s %s ws=%s", r.Method, r.URL.Path, ws))
 
 		switch {
-		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/custom-attack/prompt-sets"):
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/custom-attack/custom-prompt-set":
 			var b map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&b)
 			rec := map[string]any{
@@ -183,7 +183,7 @@ func TestRedTeamWorkspaceScopingCreateGateAndScopeErrors(t *testing.T) {
 			}
 			promptSets["ps-ws-1"] = rec
 			send(rec)
-		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/custom-attack/prompt-sets/ps-ws-1"):
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/custom-attack/custom-prompt-set/ps-ws-1":
 			rec, ok := promptSets["ps-ws-1"]
 			if !ok {
 				w.WriteHeader(http.StatusNotFound)
@@ -191,7 +191,7 @@ func TestRedTeamWorkspaceScopingCreateGateAndScopeErrors(t *testing.T) {
 				return
 			}
 			send(rec)
-		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/custom-attack/prompt-sets/ps-ws-1/archive"):
+		case r.Method == http.MethodPut && r.URL.Path == "/v1/custom-attack/custom-prompt-set/ps-ws-1/archive":
 			if rec, ok := promptSets["ps-ws-1"]; ok {
 				rec["archive"] = true
 			}
@@ -373,6 +373,198 @@ resource "prisma-airs_gateway_config" "c" {
 				ImportState:       true,
 				ImportStateId:     wsUUID + "/cfg-1",
 				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestRedTeamLegacyNullStateAdoptsWorkspaceInPlaceAndReplacesOnSwitch(t *testing.T) {
+	const ws1 = "67dc591a-9bdf-4460-ac93-ab6e3c1ae250"
+	const ws2 = "22222222-2222-4222-8222-222222222222"
+	var mu sync.Mutex
+	var wsHeaders []string
+	creates, updates := 0, 0
+	promptSets := map[string]map[string]any{
+		"ps-legacy": {
+			"uuid":        "ps-legacy",
+			"name":        "legacy-prompts",
+			"description": "initial",
+			"status":      "ACTIVE",
+			"active":      true,
+			"archive":     false,
+			"created_at":  "2026-10-03T00:00:00Z",
+			"updated_at":  "2026-10-03T00:00:00Z",
+		},
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		send := func(v any) {
+			if err := json.NewEncoder(w).Encode(v); err != nil {
+				t.Error(err)
+			}
+		}
+		if r.URL.Path == "/token" {
+			send(map[string]any{"access_token": "tok", "expires_in": 3600})
+			return
+		}
+		wsHeaders = append(wsHeaders, r.Header.Get("x-workspace-id"))
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/custom-attack/custom-prompt-set":
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			creates++
+			id := fmt.Sprintf("ps-new-%d", creates)
+			rec := map[string]any{
+				"uuid":        id,
+				"name":        b["name"],
+				"description": b["description"],
+				"status":      "ACTIVE",
+				"active":      true,
+				"archive":     false,
+				"created_at":  "2026-10-04T00:00:00Z",
+				"updated_at":  "2026-10-04T00:00:00Z",
+			}
+			promptSets[id] = rec
+			send(rec)
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/custom-attack/custom-prompt-set/"):
+			id := strings.TrimPrefix(r.URL.Path, "/v1/custom-attack/custom-prompt-set/")
+			rec, ok := promptSets[id]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				send(map[string]any{"message": "not found"})
+				return
+			}
+			send(rec)
+		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/archive"):
+			id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/custom-attack/custom-prompt-set/"), "/archive")
+			if rec, ok := promptSets[id]; ok {
+				rec["archive"] = true
+			}
+			send(map[string]any{"status": "archived"})
+		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/v1/custom-attack/custom-prompt-set/"):
+			id := strings.TrimPrefix(r.URL.Path, "/v1/custom-attack/custom-prompt-set/")
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			updates++
+			rec := promptSets[id]
+			if n, ok := b["name"]; ok {
+				rec["name"] = n
+			}
+			if d, ok := b["description"]; ok {
+				rec["description"] = d
+			}
+			send(rec)
+		default:
+			t.Errorf("unexpected route %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	base := fmt.Sprintf(`provider "prisma-airs" {
+  client_id      = "fixture-client"
+  client_secret  = "fixture-secret"
+  tsg_id         = "123"
+  token_endpoint = %q
+  red_team {
+    data_endpoint = %q
+    mgmt_endpoint = %q
+  }
+}
+`, srv.URL+"/token", srv.URL, srv.URL)
+
+	legacyUnscoped := base + `
+resource "prisma-airs_red_team_custom_prompt_set" "p" {
+  name        = "legacy-prompts"
+  description = "initial"
+}
+`
+	legacyUpdated := base + `
+resource "prisma-airs_red_team_custom_prompt_set" "p" {
+  name        = "legacy-prompts"
+  description = "updated-unscoped"
+}
+`
+	adoptedWS1 := base + fmt.Sprintf(`
+resource "prisma-airs_red_team_custom_prompt_set" "p" {
+  workspace_id = %q
+  name         = "legacy-prompts"
+  description  = "updated-unscoped"
+}
+`, ws1)
+	switchedWS2 := base + fmt.Sprintf(`
+resource "prisma-airs_red_team_custom_prompt_set" "p" {
+  workspace_id = %q
+  name         = "legacy-prompts"
+  description  = "updated-unscoped"
+}
+`, ws2)
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Bare import simulates pre-existing v0.13.0 state with workspace_id = null.
+				Config:             legacyUnscoped,
+				ResourceName:       "prisma-airs_red_team_custom_prompt_set.p",
+				ImportState:        true,
+				ImportStateId:      "ps-legacy",
+				ImportStatePersist: true,
+			},
+			{
+				// Grandfathered unscoped state updates in place with 0 replacement and omits x-workspace-id.
+				Config: legacyUpdated,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("prisma-airs_red_team_custom_prompt_set.p", "id", "ps-legacy"),
+					func(*terraform.State) error {
+						mu.Lock()
+						defer mu.Unlock()
+						if creates != 0 || updates != 1 {
+							return fmt.Errorf("expected in-place update without replace: creates=%d updates=%d", creates, updates)
+						}
+						for _, h := range wsHeaders {
+							if h != "" {
+								return fmt.Errorf("expected grandfathered Red Team state to omit x-workspace-id, saw %q", h)
+							}
+						}
+						return nil
+					},
+				),
+			},
+			{
+				// Adopting ws1 from null state does NOT force replacement.
+				Config: adoptedWS1,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("prisma-airs_red_team_custom_prompt_set.p", "id", "ps-legacy"),
+					resource.TestCheckResourceAttr("prisma-airs_red_team_custom_prompt_set.p", "workspace_id", ws1),
+					func(*terraform.State) error {
+						mu.Lock()
+						defer mu.Unlock()
+						if creates != 0 {
+							return fmt.Errorf("adopting workspace_id from legacy null state must not replace: creates=%d", creates)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				// Switching from ws1 -> ws2 MUST force replacement.
+				Config: switchedWS2,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("prisma-airs_red_team_custom_prompt_set.p", "id", "ps-new-1"),
+					resource.TestCheckResourceAttr("prisma-airs_red_team_custom_prompt_set.p", "workspace_id", ws2),
+					func(*terraform.State) error {
+						mu.Lock()
+						defer mu.Unlock()
+						if creates != 1 {
+							return fmt.Errorf("switching workspaces must replace: creates=%d", creates)
+						}
+						return nil
+					},
+				),
 			},
 		},
 	})

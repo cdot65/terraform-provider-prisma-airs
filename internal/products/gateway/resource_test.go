@@ -107,14 +107,14 @@ func TestConfigLifecycleUsesNativeStateAndStableIdentity(t *testing.T) {
 				return
 			}
 			doc, _ := json.Marshal(saved["config"])
-			_, _ = fmt.Fprintf(w, `{"id":"config-id","workspace_id":"workspace","name":"test","config":%q,"version_id":%q}`, string(doc), version)
+			_, _ = fmt.Fprintf(w, `{"id":"config-id","workspace_id":"67dc591a-9bdf-4460-ac93-ab6e3c1ae250","name":"test","config":%q,"version_id":%q}`, string(doc), version)
 		case "DELETE":
 			deleted = true
 			_, _ = w.Write([]byte(`{"success":true}`))
 		}
 	})
 	doc := map[string]any{"provider": "openai", "retry": map[string]any{"attempts": json.Number("1")}, "empty": []any{}, "disabled": false, "nullable": nil}
-	model := modelFixture(t, r, map[string]attr.Value{"id": types.StringUnknown(), "name": types.StringValue("test"), "workspace_id": types.StringValue("workspace"), "config": nativeFixture(t, doc), "version_id": types.StringUnknown()})
+	model := modelFixture(t, r, map[string]attr.Value{"id": types.StringUnknown(), "name": types.StringValue("test"), "workspace_id": types.StringValue("67dc591a-9bdf-4460-ac93-ab6e3c1ae250"), "config": nativeFixture(t, doc), "version_id": types.StringUnknown()})
 	st := stateFixture(t, s, model)
 	var create resource.CreateResponse
 	create.State = tfsdk.State{Schema: s.Schema}
@@ -212,9 +212,9 @@ func TestUnknownNestedConfigNeverReachesSDK(t *testing.T) {
 
 func TestRefreshKeepsNewRemoteRoutingKeysAsDrift(t *testing.T) {
 	r, s := configFixture(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"id":"id","name":"test","workspace_id":"workspace","config":{"provider":"openai","new_field":false}}`))
+		_, _ = w.Write([]byte(`{"id":"id","name":"test","workspace_id":"67dc591a-9bdf-4460-ac93-ab6e3c1ae250","config":{"provider":"openai","new_field":false}}`))
 	})
-	model := modelFixture(t, r, map[string]attr.Value{"id": types.StringValue("id"), "name": types.StringValue("test"), "workspace_id": types.StringValue("workspace"), "config": nativeFixture(t, map[string]any{"provider": "openai"})})
+	model := modelFixture(t, r, map[string]attr.Value{"id": types.StringValue("id"), "name": types.StringValue("test"), "workspace_id": types.StringValue("67dc591a-9bdf-4460-ac93-ab6e3c1ae250"), "config": nativeFixture(t, map[string]any{"provider": "openai"})})
 	st := stateFixture(t, s, model)
 	resp := resource.ReadResponse{State: st}
 	r.Read(context.Background(), resource.ReadRequest{State: st}, &resp)

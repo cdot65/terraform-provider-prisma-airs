@@ -46,9 +46,19 @@ func TestWorkspaceIDRequiresReplaceModifier(t *testing.T) {
 	runModifier := func(adoptionDefault string, stateVal, configVal, planVal types.String) bool {
 		t.Helper()
 		mod := WorkspaceIDRequiresReplace(adoptionDefault)
+		objType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"workspace_id": tftypes.String}}
+		nonNull := func(v types.String) tftypes.Value {
+			if v.IsNull() {
+				return tftypes.NewValue(objType, map[string]tftypes.Value{"workspace_id": tftypes.NewValue(tftypes.String, nil)})
+			}
+			return tftypes.NewValue(objType, map[string]tftypes.Value{"workspace_id": tftypes.NewValue(tftypes.String, v.ValueString())})
+		}
 		var resp planmodifier.StringResponse
 		mod.PlanModifyString(ctx, planmodifier.StringRequest{
 			Path:        path.Root("workspace_id"),
+			State:       tfsdk.State{Raw: nonNull(stateVal)},
+			Config:      tfsdk.Config{Raw: nonNull(configVal)},
+			Plan:        tfsdk.Plan{Raw: nonNull(planVal)},
 			StateValue:  stateVal,
 			ConfigValue: configVal,
 			PlanValue:   planVal,

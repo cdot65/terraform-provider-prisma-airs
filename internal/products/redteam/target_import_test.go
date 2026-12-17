@@ -2,9 +2,12 @@ package redteam
 
 import (
 	"context"
+	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/cdot65/prisma-airs-go/aisec"
+	"github.com/cdot65/prisma-airs-go/aisec/redteam"
 	rtschema "github.com/cdot65/prisma-airs-go/aisec/redteam/schema"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -127,6 +130,63 @@ func TestTargetRedactedLeavesCannotBeOmittedOnUpdate(t *testing.T) {
 					t.Fatalf("family %s: incomplete credential removal accepted or complete replacement rejected: %v", family, guard)
 				}
 			}
+		}
+	}
+}
+
+func TestParseTargetImportIDDisambiguation(t *testing.T) {
+	const ws = "67dc591a-9bdf-4460-ac93-ab6e3c1ae250"
+	const id = "11111111-1111-4111-8111-111111111111"
+	cases := []struct {
+		raw        string
+		wantWS     string
+		wantFamily string
+		wantID     string
+		wantOK     bool
+	}{
+		{id, "", "", id, true},
+		{"openai/" + id, "", "openai", id, true},
+		{"adapter/" + id, "", "adapter", id, true},
+		{ws + "/" + id, ws, "", id, true},
+		{ws + "/openai/" + id, ws, "openai", id, true},
+		{ws + "/streaming/" + id, ws, "streaming", id, true},
+		{"", "", "", "", false},
+		{"/id", "", "", "", false},
+		{"openai/", "", "", "", false},
+		{ws + "/notafamily/" + id, "", "", "", false},
+		{"bad ws/" + id, "", "", "", false},
+		{"a/b/c/d", "", "", "", false},
+	}
+	for _, tc := range cases {
+		gotWS, gotFamily, gotID, gotOK := parseTargetImportID(tc.raw)
+		if gotOK != tc.wantOK || gotWS != tc.wantWS || gotFamily != tc.wantFamily || gotID != tc.wantID {
+			t.Errorf("parseTargetImportID(%q) = (%q,%q,%q,%v), want (%q,%q,%q,%v)",
+				tc.raw, gotWS, gotFamily, gotID, gotOK, tc.wantWS, tc.wantFamily, tc.wantID, tc.wantOK)
+		}
+	}
+}
+
+func TestSafeRedTeamErrorTranslatesWorkspaceScopeErrors(t *testing.T) {
+	for _, tc := range []struct {
+		code   string
+		status int
+	}{
+		{redteam.WorkspaceScopeCodeMissingHeader, http.StatusForbidden},
+		{redteam.WorkspaceScopeCodeMissingAccess, http.StatusForbidden},
+		{redteam.WorkspaceScopeCodeInvalidHeader, http.StatusBadRequest},
+	} {
+		err := &redteam.WorkspaceScopeError{
+			StatusCode: tc.status,
+			Code:       tc.code,
+			Message:    "secret-upstream-detail",
+			Err:        aisec.NewHTTPError("secret-upstream-detail", aisec.ClientSideError, tc.status),
+		}
+		got := safeRedTeamError(err, "target")
+		if !strings.Contains(got, tc.code) {
+			t.Errorf("expected diagnostic for %s to include code, got %q", tc.code, got)
+		}
+		if strings.Contains(got, "secret-upstream-detail") {
+			t.Errorf("diagnostic leaked raw message: %q", got)
 		}
 	}
 }

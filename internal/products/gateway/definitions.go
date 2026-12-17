@@ -38,7 +38,7 @@ func common(fields map[string]field, workspace bool) map[string]field {
 	fields["last_updated_at"] = computed("string", "Last remote update timestamp.")
 	fields["organisation_id"] = stableComputed("string", "Internal organisation UUID from reads; writes use the shared TSG ID.")
 	if workspace {
-		fields["workspace_id"] = immutable("string", "Gateway workspace UUID, including a managed gateway_workspace.id reference.")
+		fields["workspace_id"] = immutable("string", "AIRS workspace UUID, such as prisma-airs_workspace.id.")
 	}
 	return fields
 }
@@ -48,22 +48,23 @@ func definitions() []definition {
 	config := definition{name: "config", description: "Manages a versioned Gateway routing config using a native HCL object. Updates replace the whole document, retain the resource ID and change the computed version ID. Plaintext credentials are prohibited; reference integrations, providers or secret references.", workspace: true,
 		fields: common(map[string]field{"name": required("string", "Config name."), "config": required("object", "Complete native HCL routing document, without plaintext credentials."), "version_id": computed("string", "Current immutable config revision UUID; changes on update.")}, true),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
-			return writeSDK(ctx, b, c.sdk.Configs.Create)
+			w, _ := b["workspace_id"].(string)
+			return writeSDK(ctx, b, c.sdkForWorkspace(w).Configs.Create)
 		},
-		read: func(ctx context.Context, c *client, id, _ string) (document, error) {
-			return readSDK(c.sdk.Configs.Get(ctx, id))
+		read: func(ctx context.Context, c *client, id, w string) (document, error) {
+			return readSDK(c.sdkForWorkspace(w).Configs.Get(ctx, id))
 		},
-		update: func(ctx context.Context, c *client, id, _ string, b document) (document, error) {
+		update: func(ctx context.Context, c *client, id, w string, b document) (document, error) {
 			return writeSDK(ctx, b, func(ctx context.Context, q s.ConfigsUpdateRequest) (*s.ConfigsUpdateResponse, error) {
-				return c.sdk.Configs.Update(ctx, id, q)
+				return c.sdkForWorkspace(w).Configs.Update(ctx, id, q)
 			})
 		},
-		delete: func(ctx context.Context, c *client, id, _ string) error {
-			_, e := c.sdk.Configs.Delete(ctx, id)
+		delete: func(ctx context.Context, c *client, id, w string) error {
+			_, e := c.sdkForWorkspace(w).Configs.Delete(ctx, id)
 			return e
 		},
 		list: func(ctx context.Context, c *client, w string, _, _ int64) ([]document, int64, error) {
-			return listSDK(c.sdk.Configs.List(ctx, s.ConfigsListOptions{WorkspaceID: w}))
+			return listSDK(c.sdkForWorkspace(w).Configs.List(ctx, s.ConfigsListOptions{WorkspaceID: w}))
 		},
 	}
 	result := []definition{config}
@@ -92,19 +93,22 @@ func definitions() []definition {
 			}
 		} else {
 			d.create = func(ctx context.Context, c *client, b document) (document, error) {
-				return writeSDK(ctx, b, c.sdk.Guardrails.Create)
+				w, _ := b["workspace_id"].(string)
+				return writeSDK(ctx, b, c.sdkForWorkspace(w).Guardrails.Create)
 			}
-			d.read = func(ctx context.Context, c *client, id, _ string) (document, error) {
-				return readSDK(c.sdk.Guardrails.Get(ctx, id))
+			d.read = func(ctx context.Context, c *client, id, w string) (document, error) {
+				return readSDK(c.sdkForWorkspace(w).Guardrails.Get(ctx, id))
 			}
-			d.update = func(ctx context.Context, c *client, id, _ string, b document) (document, error) {
+			d.update = func(ctx context.Context, c *client, id, w string, b document) (document, error) {
 				return writeSDK(ctx, b, func(ctx context.Context, q s.UpdateGuardrailRequest) (*s.UpdateGuardrailResponse, error) {
-					return c.sdk.Guardrails.Update(ctx, id, q)
+					return c.sdkForWorkspace(w).Guardrails.Update(ctx, id, q)
 				})
 			}
-			d.delete = func(ctx context.Context, c *client, id, _ string) error { return c.sdk.Guardrails.Delete(ctx, id) }
+			d.delete = func(ctx context.Context, c *client, id, w string) error {
+				return c.sdkForWorkspace(w).Guardrails.Delete(ctx, id)
+			}
 			d.list = func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
-				return listSDK(c.sdk.Guardrails.List(ctx, s.GuardrailsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+				return listSDK(c.sdkForWorkspace(w).Guardrails.List(ctx, s.GuardrailsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 			}
 		}
 		result = append(result, d)
@@ -133,22 +137,23 @@ func definitions() []definition {
 	}, definition{name: "provider", description: "Manages a workspace provider backed by an organisation integration. Establish an integration_workspace_binding first. Import uses workspace_uuid/provider_uuid.", workspace: true, pagination: true, scopedImport: true,
 		fields: common(map[string]field{"name": required("string", "Provider name."), "integration_id": immutable("string", "Bound organisation integration UUID."), "note": optional("string", "Provider note; an empty string clears it."), "usage_limits": optional("usage_settings", "Provider usage limit settings, represented as native HCL attributes."), "expires_at": optional("timestamp", "RFC 3339 expiry timestamp; equivalent offsets and precision are preserved on refresh. Removing this setting does not clear a remote expiry.")}, true),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
-			return writeSDK(ctx, b, c.sdk.Providers.Create)
+			w, _ := b["workspace_id"].(string)
+			return writeSDK(ctx, b, c.sdkForWorkspace(w).Providers.Create)
 		},
 		read: func(ctx context.Context, c *client, id, w string) (document, error) {
-			return readSDK(c.sdk.Providers.Get(ctx, id, s.ProvidersGetOptions{WorkspaceID: ptr(w)}))
+			return readSDK(c.sdkForWorkspace(w).Providers.Get(ctx, id, s.ProvidersGetOptions{WorkspaceID: ptr(w)}))
 		},
 		update: func(ctx context.Context, c *client, id, w string, b document) (document, error) {
 			return writeSDK(ctx, b, func(ctx context.Context, q s.ProvidersUpdateRequest) (*s.ProvidersUpdateResponse, error) {
-				return c.sdk.Providers.Update(ctx, id, q, s.ProvidersUpdateOptions{WorkspaceID: ptr(w)})
+				return c.sdkForWorkspace(w).Providers.Update(ctx, id, q, s.ProvidersUpdateOptions{WorkspaceID: ptr(w)})
 			})
 		},
 		delete: func(ctx context.Context, c *client, id, w string) error {
-			_, e := c.sdk.Providers.Delete(ctx, id, s.ProvidersDeleteOptions{WorkspaceID: ptr(w)})
+			_, e := c.sdkForWorkspace(w).Providers.Delete(ctx, id, s.ProvidersDeleteOptions{WorkspaceID: ptr(w)})
 			return e
 		},
 		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
-			return listSDK(c.sdk.Providers.List(ctx, s.ProvidersListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+			return listSDK(c.sdkForWorkspace(w).Providers.List(ctx, s.ProvidersListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
 	}, definition{name: "mcp_integration", description: "Manages an organisation MCP integration. Sensitive native configuration is desired input, never replaced by masked reads. Workspace access uses a separate mcp_integration_workspace_binding.", pagination: true,
 		fields: common(map[string]field{"name": required("string", "MCP integration name."), "description": optional("string", "Description; an empty string clears it."), "url": required("string", "MCP endpoint URL."), "auth_type": required("string", "MCP authentication type."), "transport": required("string", "MCP transport type."), "configurations": secret("object", "Native HCL desired connection settings; arbitrary masked configuration drift cannot be detected."), "secret_mappings": optional("array", "Native HCL secret reference mappings.")}, false),
@@ -173,22 +178,23 @@ func definitions() []definition {
 	}, definition{name: "mcp_server", description: "Manages a workspace MCP server backed by a bound organisation MCP integration. Connectivity tests and connection termination are operational and are not run automatically.", workspace: true, pagination: true, scopedImport: true,
 		fields: common(map[string]field{"name": required("string", "Server name."), "description": optional("string", "Description; an empty string clears it."), "mcp_integration_id": immutable("string", "Bound organisation MCP integration UUID.")}, true),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
-			return writeSDK(ctx, b, c.sdk.MCPServers.Create)
+			w, _ := b["workspace_id"].(string)
+			return writeSDK(ctx, b, c.sdkForWorkspace(w).MCPServers.Create)
 		},
-		read: func(ctx context.Context, c *client, id, _ string) (document, error) {
-			return readSDK(c.sdk.MCPServers.Get(ctx, id))
+		read: func(ctx context.Context, c *client, id, w string) (document, error) {
+			return readSDK(c.sdkForWorkspace(w).MCPServers.Get(ctx, id))
 		},
-		update: func(ctx context.Context, c *client, id, _ string, b document) (document, error) {
+		update: func(ctx context.Context, c *client, id, w string, b document) (document, error) {
 			return writeSDK(ctx, b, func(ctx context.Context, q s.UpdateMCPServer) (*s.MCPServersUpdateResponse, error) {
-				return c.sdk.MCPServers.Update(ctx, id, q)
+				return c.sdkForWorkspace(w).MCPServers.Update(ctx, id, q)
 			})
 		},
-		delete: func(ctx context.Context, c *client, id, _ string) error {
-			_, e := c.sdk.MCPServers.Delete(ctx, id)
+		delete: func(ctx context.Context, c *client, id, w string) error {
+			_, e := c.sdkForWorkspace(w).MCPServers.Delete(ctx, id)
 			return e
 		},
 		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
-			return listSDK(c.sdk.MCPServers.List(ctx, s.MCPServersListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+			return listSDK(c.sdkForWorkspace(w).MCPServers.List(ctx, s.MCPServersListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
 	})
 	for _, kind := range []gw.APIKeyKind{gw.APIKeyService, gw.APIKeyUser} {
@@ -226,42 +232,44 @@ func definitions() []definition {
 	result = append(result, definition{name: "usage_limit", description: "Manages a Gateway usage policy. Type and grouping are immutable. Applying configuration does not reset live usage counters.", workspace: true, pagination: true,
 		fields: common(map[string]field{"name": required("string", "Policy name."), "type": immutable("string", "Usage measurement type."), "conditions": required("array", "Native HCL condition objects with key, value and optional excludes."), "group_by": immutable("array", "Native HCL grouping objects with key."), "credit_limit": required("number", "Usage credit limit."), "alert_threshold": optional("number", "Usage alert threshold; zero is explicit."), "periodic_reset": optional("string", "Automatic reset cadence.")}, true),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
-			return writeSDK(ctx, b, c.sdk.UsageLimits.Create)
+			w, _ := b["workspace_id"].(string)
+			return writeSDK(ctx, b, c.sdkForWorkspace(w).UsageLimits.Create)
 		},
-		read: func(ctx context.Context, c *client, id, _ string) (document, error) {
-			return readSDK(c.sdk.UsageLimits.Get(ctx, id, s.UsageLimitsGetOptions{}))
+		read: func(ctx context.Context, c *client, id, w string) (document, error) {
+			return readSDK(c.sdkForWorkspace(w).UsageLimits.Get(ctx, id, s.UsageLimitsGetOptions{}))
 		},
-		update: func(ctx context.Context, c *client, id, _ string, b document) (document, error) {
+		update: func(ctx context.Context, c *client, id, w string, b document) (document, error) {
 			return writeSDK(ctx, b, func(ctx context.Context, q s.UpdateUsageLimitsPolicyRequest) (*s.UsageLimitsUpdateResponse, error) {
-				return c.sdk.UsageLimits.Update(ctx, id, q)
+				return c.sdkForWorkspace(w).UsageLimits.Update(ctx, id, q)
 			})
 		},
-		delete: func(ctx context.Context, c *client, id, _ string) error {
-			_, e := c.sdk.UsageLimits.Delete(ctx, id)
+		delete: func(ctx context.Context, c *client, id, w string) error {
+			_, e := c.sdkForWorkspace(w).UsageLimits.Delete(ctx, id)
 			return e
 		},
 		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
-			return listSDK(c.sdk.UsageLimits.List(ctx, s.UsageLimitsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+			return listSDK(c.sdkForWorkspace(w).UsageLimits.List(ctx, s.UsageLimitsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
 	}, definition{name: "rate_limit", description: "Manages a Gateway rate policy without sending traffic. Type, target and grouping are immutable.", workspace: true, pagination: true,
 		fields: common(map[string]field{"name": required("string", "Policy name."), "type": immutable("string", "Rate measurement type."), "unit": required("string", "Measurement unit, such as rpm."), "value": required("number", "Rate threshold; zero is explicit."), "conditions": required("array", "Native HCL condition objects."), "group_by": immutable("array", "Native HCL grouping objects."), "target": {kind: "string", immutable: true, description: "Optional policy target."}}, true),
 		create: func(ctx context.Context, c *client, b document) (document, error) {
-			return writeSDK(ctx, b, c.sdk.RateLimits.Create)
+			w, _ := b["workspace_id"].(string)
+			return writeSDK(ctx, b, c.sdkForWorkspace(w).RateLimits.Create)
 		},
-		read: func(ctx context.Context, c *client, id, _ string) (document, error) {
-			return readSDK(c.sdk.RateLimits.Get(ctx, id, s.RateLimitsGetOptions{}))
+		read: func(ctx context.Context, c *client, id, w string) (document, error) {
+			return readSDK(c.sdkForWorkspace(w).RateLimits.Get(ctx, id, s.RateLimitsGetOptions{}))
 		},
-		update: func(ctx context.Context, c *client, id, _ string, b document) (document, error) {
+		update: func(ctx context.Context, c *client, id, w string, b document) (document, error) {
 			return writeSDK(ctx, b, func(ctx context.Context, q s.UpdateRateLimitsPolicyRequest) (*s.RateLimitsUpdateResponse, error) {
-				return c.sdk.RateLimits.Update(ctx, id, q)
+				return c.sdkForWorkspace(w).RateLimits.Update(ctx, id, q)
 			})
 		},
-		delete: func(ctx context.Context, c *client, id, _ string) error {
-			_, e := c.sdk.RateLimits.Delete(ctx, id)
+		delete: func(ctx context.Context, c *client, id, w string) error {
+			_, e := c.sdkForWorkspace(w).RateLimits.Delete(ctx, id)
 			return e
 		},
 		list: func(ctx context.Context, c *client, w string, size, page int64) ([]document, int64, error) {
-			return listSDK(c.sdk.RateLimits.List(ctx, s.RateLimitsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
+			return listSDK(c.sdkForWorkspace(w).RateLimits.List(ctx, s.RateLimitsListOptions{WorkspaceID: ptr(w), PageSize: ptr(size), CurrentPage: ptr(page - 1)}))
 		},
 	}, definition{name: "secret_reference", description: "Manages an external secret reference, not the upstream secret itself. Sensitive desired auth is retained through masked reads and cannot be recovered by import.", pagination: true,
 		fields: common(map[string]field{"name": required("string", "Reference name."), "description": optional("string", "Description."), "manager_type": immutable("string", "Secret manager type."), "auth_config": {kind: "object", required: true, sensitive: true, retained: true, description: "Native HCL external manager authentication settings."}, "secret_path": required("string", "External secret path."), "secret_key": optional("string", "Optional key within the upstream secret."), "allow_all_workspaces": optional("bool", "Allow every workspace; false is explicit."), "allowed_workspaces": optional("strings", "Explicitly allowed workspace UUIDs; an empty list removes all."), "tags": optional("object", "Native HCL string tag map.")}, false),

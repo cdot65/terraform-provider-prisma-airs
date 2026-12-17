@@ -259,6 +259,7 @@ func TestSecurityProfileLegacyTerraformLifecycle(t *testing.T) {
 	f, server := newSecurityProfileFixture(t)
 	f.legacy = true
 	config := securityProfileProviderConfig(server) + `resource "prisma-airs_runtime_security_profile" "legacy" {
+ workspace_id="workspace_default"
  profile_name="legacy"
  ai_security_profile {
   model_protection {
@@ -301,6 +302,7 @@ func TestSecurityProfileEmptyToxicCategoryLifecycle(t *testing.T) {
 					protection = "content_type_mode=\"per_content_type\"\ncontent_type_configurations {\n response {\n" + protection + "\n }\n}"
 				}
 				return securityProfileProviderConfig(server) + `resource "prisma-airs_runtime_security_profile" "empty_toxic" {
+ workspace_id="workspace_default"
  profile_name="empty-toxic"
  ai_security_profile {
 ` + protection + "\n}\n}"

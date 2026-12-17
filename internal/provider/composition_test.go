@@ -315,7 +315,7 @@ func TestProductEndpointAndCredentialRouting(t *testing.T) {
 						attrs[key] = v
 					}
 					if _, ok := attrs["workspace_id"]; ok {
-						attrs["workspace_id"] = types.StringValue("fixture-workspace")
+						attrs["workspace_id"] = types.StringValue("67dc591a-9bdf-4460-ac93-ab6e3c1ae250")
 					}
 					model := types.ObjectValueMust(ts, attrs)
 					state := tfsdk.State{Schema: sr.Schema}

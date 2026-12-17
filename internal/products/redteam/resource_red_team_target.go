@@ -3,11 +3,8 @@ package redteam
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strings"
 
-	"github.com/cdot65/prisma-airs-go/aisec"
 	"github.com/cdot65/prisma-airs-go/aisec/redteam"
 	rtschema "github.com/cdot65/prisma-airs-go/aisec/redteam/schema"
 	"github.com/cdot65/prisma-airs-provider/internal/tfutil"
@@ -35,6 +32,7 @@ func NewRedTeamTargetResource() resource.Resource { return &redTeamTargetResourc
 type redTeamTargetResource struct{ client *redteam.Client }
 type RedTeamTargetResourceModel struct {
 	ID                       types.String `tfsdk:"id"`
+	WorkspaceID              types.String `tfsdk:"workspace_id"`
 	UUID                     types.String `tfsdk:"uuid"`
 	Name                     types.String `tfsdk:"name"`
 	Description              types.String `tfsdk:"description"`
@@ -69,6 +67,7 @@ func (r *redTeamTargetResource) Metadata(_ context.Context, req resource.Metadat
 func (r *redTeamTargetResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{Description: "Manages a Red Team target with exactly one native connection block. Desired payloads and secrets are preserved through masked reads; arbitrary payload drift cannot be detected reliably.", Attributes: map[string]schema.Attribute{
 		"id":                          schema.StringAttribute{Computed: true, Description: "Terraform resource ID (same as uuid).", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+		"workspace_id":                tfutil.WorkspaceIDSchemaAttribute("AIRS workspace ID scoping this Red Team target. Required for new resources; existing state without workspace_id remains grandfathered in place.", ""),
 		"uuid":                        schema.StringAttribute{Computed: true, Description: "Target UUID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"name":                        schema.StringAttribute{Required: true, Description: "Target name.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
 		"description":                 schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), Description: "Target description."},
@@ -87,7 +86,8 @@ func (r *redTeamTargetResource) Schema(_ context.Context, _ resource.SchemaReque
 // The live update API ignores null authentication, retaining the old secret.
 // Removing authentication must therefore recreate the target to actually clear it.
 func (r *redTeamTargetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+	tfutil.RequireWorkspaceIDOnCreate(ctx, req, resp, "red team target")
+	if resp.Diagnostics.HasError() || req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return
 	}
 	var state, plan RedTeamTargetResourceModel
@@ -192,13 +192,14 @@ func (r *redTeamTargetResource) Create(ctx context.Context, req resource.CreateR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	target, err := r.client.Targets.CreateDetails(ctx, body, false)
+	scoped := redTeamWorkspaceClient(r.client, plan.WorkspaceID)
+	target, err := scoped.Targets.CreateDetails(ctx, body, false)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to create red team target", safeTargetError(err))
 		return
 	}
 	recordTargetReceipt(&plan, target.UUID, string(target.Status), target.CreatedAt, target.UpdatedAt, body)
-	r.readDesiredTarget(ctx, &plan, &resp.Diagnostics)
+	r.readDesiredTarget(ctx, scoped, &plan, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 func (r *redTeamTargetResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -207,7 +208,8 @@ func (r *redTeamTargetResource) Read(ctx context.Context, req resource.ReadReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	target, err := r.client.Targets.GetDetails(ctx, state.UUID.ValueString())
+	scoped := redTeamWorkspaceClient(r.client, state.WorkspaceID)
+	target, err := scoped.Targets.GetDetails(ctx, state.UUID.ValueString())
 	if tfutil.IsNotFound(err) {
 		resp.State.RemoveResource(ctx)
 		return
@@ -246,18 +248,19 @@ func (r *redTeamTargetResource) Update(ctx context.Context, req resource.UpdateR
 		resp.Diagnostics.AddError("Invalid target configuration", "Unable to encode typed update settings.")
 		return
 	}
-	target, err := r.client.Targets.UpdateDetails(ctx, state.UUID.ValueString(), update, false)
+	scoped := redTeamWorkspaceClient(r.client, plan.WorkspaceID)
+	target, err := scoped.Targets.UpdateDetails(ctx, state.UUID.ValueString(), update, false)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to update red team target", safeTargetError(err))
 		return
 	}
 	plan.CreatedAt = state.CreatedAt
 	recordTargetReceipt(&plan, state.UUID.ValueString(), string(target.Status), target.CreatedAt, target.UpdatedAt, create)
-	r.readDesiredTarget(ctx, &plan, &resp.Diagnostics)
+	r.readDesiredTarget(ctx, scoped, &plan, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
-func (r *redTeamTargetResource) readDesiredTarget(ctx context.Context, state *RedTeamTargetResourceModel, diags *diag.Diagnostics) {
-	target, err := r.client.Targets.GetDetails(ctx, state.UUID.ValueString())
+func (r *redTeamTargetResource) readDesiredTarget(ctx context.Context, scoped *redteam.Client, state *RedTeamTargetResourceModel, diags *diag.Diagnostics) {
+	target, err := scoped.Targets.GetDetails(ctx, state.UUID.ValueString())
 	if err != nil {
 		diags.AddError("Failed to read target after write", safeTargetError(err))
 		return
@@ -270,37 +273,69 @@ func (r *redTeamTargetResource) Delete(ctx context.Context, req resource.DeleteR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	_, err := r.client.Targets.Delete(ctx, state.UUID.ValueString())
+	scoped := redTeamWorkspaceClient(r.client, state.WorkspaceID)
+	_, err := scoped.Targets.Delete(ctx, state.UUID.ValueString())
 	tfutil.FinishDelete(ctx, err, "red team target", func(ctx context.Context) (bool, error) {
-		_, err := r.client.Targets.GetDetails(ctx, state.UUID.ValueString())
+		_, err := scoped.Targets.GetDetails(ctx, state.UUID.ValueString())
 		if tfutil.IsNotFound(err) {
 			return true, nil
 		}
 		return false, err
 	}, &resp.Diagnostics)
 }
-func (r *redTeamTargetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id := req.ID
-	familyHint := ""
-	if parts := strings.SplitN(id, "/", 2); len(parts) == 2 {
-		familyHint, id = parts[0], parts[1]
-		valid := false
-		for _, family := range targetFamilies {
-			if family == familyHint {
-				valid = true
-			}
-		}
-		if !valid {
-			resp.Diagnostics.AddError("Invalid target import hint", "Use <uuid> or <connection_block>/<uuid>.")
-			return
+func isTargetFamily(candidate string) bool {
+	for _, family := range targetFamilies {
+		if family == candidate {
+			return true
 		}
 	}
-	target, err := r.client.Targets.GetDetails(ctx, id)
+	return false
+}
+func parseTargetImportID(raw string) (workspaceID, familyHint, id string, ok bool) {
+	parts := strings.Split(raw, "/")
+	switch len(parts) {
+	case 1:
+		return "", "", parts[0], parts[0] != ""
+	case 2:
+		if parts[0] == "" || parts[1] == "" {
+			return "", "", "", false
+		}
+		if isTargetFamily(parts[0]) {
+			return "", parts[0], parts[1], true
+		}
+		if !tfutil.IsValidWorkspaceID(parts[0]) {
+			return "", "", "", false
+		}
+		return parts[0], "", parts[1], true
+	case 3:
+		if parts[0] == "" || parts[1] == "" || parts[2] == "" {
+			return "", "", "", false
+		}
+		if !tfutil.IsValidWorkspaceID(parts[0]) || !isTargetFamily(parts[1]) {
+			return "", "", "", false
+		}
+		return parts[0], parts[1], parts[2], true
+	default:
+		return "", "", "", false
+	}
+}
+func (r *redTeamTargetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	wsID, familyHint, id, ok := parseTargetImportID(req.ID)
+	if !ok {
+		resp.Diagnostics.AddError("Invalid target import hint", "Use <uuid>, <connection_block>/<uuid>, <workspace_id>/<uuid>, or <workspace_id>/<connection_block>/<uuid>.")
+		return
+	}
+	wsVal := types.StringNull()
+	if wsID != "" {
+		wsVal = types.StringValue(wsID)
+	}
+	scoped := redTeamWorkspaceClient(r.client, wsVal)
+	target, err := scoped.Targets.GetDetails(ctx, id)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to import target", safeTargetError(err))
 		return
 	}
-	var state RedTeamTargetResourceModel
+	state := RedTeamTargetResourceModel{WorkspaceID: wsVal}
 	for name, block := range state.blocks() {
 		*block = types.ObjectNull(targetObjectTypes(name))
 	}
@@ -319,13 +354,7 @@ func (r *redTeamTargetResource) ImportState(ctx context.Context, req resource.Im
 	resp.Diagnostics.AddWarning("Imported target secrets unavailable", "Observable payloads are recovered. Missing or masked credentials remain null and can be kept for a read-only no-op plan. Supply complete original inputs before any create or update.")
 }
 func safeTargetError(err error) string {
-	// Target service errors can echo request credentials. Return only typed error
-	// metadata, never the request/response body or a raw wrapped error string.
-	var sdk *aisec.AISecSDKError
-	if errors.As(err, &sdk) {
-		return fmt.Sprintf("AIRS target request failed (HTTP %d, %s). Check endpoint, provider, authentication and tenant permissions.", sdk.StatusCode, sdk.ErrorType.String())
-	}
-	return "AIRS target request failed. Check endpoint, provider, authentication and tenant permissions."
+	return safeRedTeamError(err, "target")
 }
 func recordTargetReceipt(state *RedTeamTargetResourceModel, id, status, created, updated string, body rtschema.TargetCreateRequest) {
 	state.ID = types.StringValue(id)

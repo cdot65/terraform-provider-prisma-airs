@@ -19,6 +19,7 @@ import (
 var (
 	_ resource.Resource                = &redTeamCustomPromptSetResource{}
 	_ resource.ResourceWithImportState = &redTeamCustomPromptSetResource{}
+	_ resource.ResourceWithModifyPlan  = &redTeamCustomPromptSetResource{}
 )
 
 func NewRedTeamCustomPromptSetResource() resource.Resource {
@@ -31,6 +32,7 @@ type redTeamCustomPromptSetResource struct {
 
 type RedTeamCustomPromptSetResourceModel struct {
 	ID          types.String `tfsdk:"id"`
+	WorkspaceID types.String `tfsdk:"workspace_id"`
 	UUID        types.String `tfsdk:"uuid"`
 	Name        types.String `tfsdk:"name"`
 	Description types.String `tfsdk:"description"`
@@ -56,6 +58,10 @@ func (r *redTeamCustomPromptSetResource) Schema(_ context.Context, _ resource.Sc
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"workspace_id": tfutil.WorkspaceIDSchemaAttribute(
+				"AIRS workspace ID scoping this Red Team custom prompt set. Required for new resources; existing state without workspace_id remains grandfathered in place.",
+				"",
+			),
 			"uuid": schema.StringAttribute{
 				Computed:    true,
 				Description: "The unique identifier of the prompt set.",
@@ -112,6 +118,10 @@ func (r *redTeamCustomPromptSetResource) Configure(_ context.Context, req resour
 	r.client = client
 }
 
+func (r *redTeamCustomPromptSetResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	tfutil.RequireWorkspaceIDOnCreate(ctx, req, resp, "red team custom prompt set")
+}
+
 func (r *redTeamCustomPromptSetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan RedTeamCustomPromptSetResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -124,9 +134,10 @@ func (r *redTeamCustomPromptSetResource) Create(ctx context.Context, req resourc
 		Description: plan.Description.ValueString(),
 	}
 
-	promptSet, err := r.client.CustomAttacks.CreatePromptSet(ctx, createReq)
+	scoped := redTeamWorkspaceClient(r.client, plan.WorkspaceID)
+	promptSet, err := scoped.CustomAttacks.CreatePromptSet(ctx, createReq)
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to create custom prompt set", err.Error())
+		resp.Diagnostics.AddError("Failed to create custom prompt set", safeRedTeamError(err, "custom prompt set"))
 		return
 	}
 
@@ -141,13 +152,14 @@ func (r *redTeamCustomPromptSetResource) Read(ctx context.Context, req resource.
 		return
 	}
 
-	promptSet, err := r.client.CustomAttacks.GetPromptSet(ctx, state.UUID.ValueString())
+	scoped := redTeamWorkspaceClient(r.client, state.WorkspaceID)
+	promptSet, err := scoped.CustomAttacks.GetPromptSet(ctx, state.UUID.ValueString())
 	if err != nil {
 		if tfutil.IsNotFound(err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Failed to read custom prompt set", err.Error())
+		resp.Diagnostics.AddError("Failed to read custom prompt set", safeRedTeamError(err, "custom prompt set"))
 		return
 	}
 
@@ -180,15 +192,16 @@ func (r *redTeamCustomPromptSetResource) Update(ctx context.Context, req resourc
 		Description: aisec.Value(plan.Description.ValueString()),
 	}
 
-	_, err := r.client.CustomAttacks.UpdatePromptSetDetails(ctx, state.UUID.ValueString(), updateReq)
+	scoped := redTeamWorkspaceClient(r.client, plan.WorkspaceID)
+	_, err := scoped.CustomAttacks.UpdatePromptSetDetails(ctx, state.UUID.ValueString(), updateReq)
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to update custom prompt set", err.Error())
+		resp.Diagnostics.AddError("Failed to update custom prompt set", safeRedTeamError(err, "custom prompt set"))
 		return
 	}
 
-	promptSet, err := r.client.CustomAttacks.GetPromptSet(ctx, state.UUID.ValueString())
+	promptSet, err := scoped.CustomAttacks.GetPromptSet(ctx, state.UUID.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to read updated prompt set", err.Error())
+		resp.Diagnostics.AddError("Failed to read updated prompt set", safeRedTeamError(err, "custom prompt set"))
 		return
 	}
 	mapPromptSetToState(promptSet, &plan)
@@ -203,11 +216,12 @@ func (r *redTeamCustomPromptSetResource) Delete(ctx context.Context, req resourc
 	}
 
 	// Archive the prompt set (no delete API)
-	_, err := r.client.CustomAttacks.ArchivePromptSet(ctx, state.UUID.ValueString(), redteam.CustomPromptSetArchiveRequest{
+	scoped := redTeamWorkspaceClient(r.client, state.WorkspaceID)
+	_, err := scoped.CustomAttacks.ArchivePromptSet(ctx, state.UUID.ValueString(), redteam.CustomPromptSetArchiveRequest{
 		Archive: true,
 	})
 	tfutil.FinishDelete(ctx, err, "custom prompt set (archive)", func(ctx context.Context) (bool, error) {
-		ps, getErr := r.client.CustomAttacks.GetPromptSet(ctx, state.UUID.ValueString())
+		ps, getErr := scoped.CustomAttacks.GetPromptSet(ctx, state.UUID.ValueString())
 		if tfutil.IsNotFound(getErr) {
 			return true, nil
 		}
@@ -219,11 +233,16 @@ func (r *redTeamCustomPromptSetResource) Delete(ctx context.Context, req resourc
 }
 
 func (r *redTeamCustomPromptSetResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	uuid := req.ID
+	wsID, uuid := tfutil.SplitWorkspaceImportID(req.ID)
+	wsVal := types.StringNull()
+	if wsID != "" {
+		wsVal = types.StringValue(wsID)
+	}
+	scoped := redTeamWorkspaceClient(r.client, wsVal)
 
-	promptSet, err := r.client.CustomAttacks.GetPromptSet(ctx, uuid)
+	promptSet, err := scoped.CustomAttacks.GetPromptSet(ctx, uuid)
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to import prompt set", err.Error())
+		resp.Diagnostics.AddError("Failed to import prompt set", safeRedTeamError(err, "custom prompt set"))
 		return
 	}
 
@@ -231,7 +250,7 @@ func (r *redTeamCustomPromptSetResource) ImportState(ctx context.Context, req re
 		resp.Diagnostics.AddError("Prompt set is archived", "An archived prompt set cannot be imported as a managed active set.")
 		return
 	}
-	var state RedTeamCustomPromptSetResourceModel
+	state := RedTeamCustomPromptSetResourceModel{WorkspaceID: wsVal}
 	mapPromptSetToState(promptSet, &state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

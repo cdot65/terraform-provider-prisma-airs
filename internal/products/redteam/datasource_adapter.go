@@ -6,6 +6,7 @@ import (
 
 	"github.com/cdot65/prisma-airs-go/aisec"
 	"github.com/cdot65/prisma-airs-go/aisec/redteam"
+	"github.com/cdot65/prisma-airs-provider/internal/tfutil"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -29,8 +30,14 @@ func (d *adapterDataSource) Metadata(_ context.Context, req datasource.MetadataR
 	}
 }
 func (d *adapterDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	wsAttr := schema.StringAttribute{
+		Optional:    true,
+		Description: "Optional AIRS workspace ID sent in x-workspace-id for workspace-scoped tenants.",
+		Validators:  tfutil.WorkspaceIDValidators(),
+	}
 	if d.list {
 		resp.Schema = schema.Schema{Description: "Discovers all Red Team adapters with bounded pagination. Reading never executes scripts or takes ownership.", Attributes: map[string]schema.Attribute{
+			"workspace_id": wsAttr,
 			"items": schema.ListNestedAttribute{Computed: true, Description: "Adapter identity and lifecycle metadata.", NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 				"id": schema.StringAttribute{Computed: true, Description: "Adapter UUID."}, "name": schema.StringAttribute{Computed: true, Description: "Adapter name."}, "status": schema.StringAttribute{Computed: true, Description: "DRAFT or ACTIVE."},
 			}}},
@@ -40,6 +47,7 @@ func (d *adapterDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 	}
 	resp.Schema = schema.Schema{Description: "Reads an existing Red Team adapter without managing or executing it. Secret values remain null.", Attributes: map[string]schema.Attribute{
 		"id":                          schema.StringAttribute{Required: true, Description: "Adapter UUID, typically selected from red_team_adapters.ids_by_name."},
+		"workspace_id":                wsAttr,
 		"name":                        schema.StringAttribute{Computed: true, Description: "Adapter name."},
 		"description":                 schema.StringAttribute{Computed: true, Description: "Adapter description."},
 		"script":                      schema.StringAttribute{Computed: true, Sensitive: true, Description: "Decoded Python script; never executed by this data source."},
@@ -60,8 +68,14 @@ func (d *adapterDataSource) Configure(_ context.Context, req datasource.Configur
 func (d *adapterDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
+	var ws types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("workspace_id"), &ws)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	scoped := redTeamWorkspaceClient(d.client, ws)
 	if d.list {
-		rows, err := d.client.Adapters.ListAll(ctx, redteam.AdapterListOpts{}, aisec.CollectOptions{})
+		rows, err := scoped.Adapters.ListAll(ctx, redteam.AdapterListOpts{}, aisec.CollectOptions{})
 		if err != nil {
 			resp.Diagnostics.AddError("Failed to discover adapters", safeTargetError(err))
 			return
@@ -88,9 +102,10 @@ func (d *adapterDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		lookup, ds := types.MapValueFrom(ctx, types.StringType, ids)
 		resp.Diagnostics.Append(ds...)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &struct {
-			Items types.List `tfsdk:"items"`
-			IDs   types.Map  `tfsdk:"ids_by_name"`
-		}{list, lookup})...)
+			WorkspaceID types.String `tfsdk:"workspace_id"`
+			Items       types.List   `tfsdk:"items"`
+			IDs         types.Map    `tfsdk:"ids_by_name"`
+		}{ws, list, lookup})...)
 		return
 	}
 	var id types.String
@@ -98,7 +113,7 @@ func (d *adapterDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	remote, err := d.client.Adapters.Get(ctx, id.ValueString())
+	remote, err := scoped.Adapters.Get(ctx, id.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read adapter", safeTargetError(err))
 		return
@@ -110,11 +125,12 @@ func (d *adapterDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &struct {
 		ID                       types.String `tfsdk:"id"`
+		WorkspaceID              types.String `tfsdk:"workspace_id"`
 		Name                     types.String `tfsdk:"name"`
 		Description              types.String `tfsdk:"description"`
 		Script                   types.String `tfsdk:"script"`
 		NetworkBrokerChannelUUID types.String `tfsdk:"network_broker_channel_uuid"`
 		Status                   types.String `tfsdk:"status"`
 		Variables                types.Map    `tfsdk:"variables"`
-	}{state.ID, state.Name, state.Description, state.Script, state.NetworkBrokerChannelUUID, state.Status, state.Variables})...)
+	}{state.ID, ws, state.Name, state.Description, state.Script, state.NetworkBrokerChannelUUID, state.Status, state.Variables})...)
 }

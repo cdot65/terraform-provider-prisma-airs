@@ -23,6 +23,7 @@ type adapterResource struct{ client *redteam.Client }
 
 var _ resource.ResourceWithImportState = &adapterResource{}
 var _ resource.ResourceWithConfigure = &adapterResource{}
+var _ resource.ResourceWithModifyPlan = &adapterResource{}
 
 func NewAdapterResource() resource.Resource { return &adapterResource{} }
 func (r *adapterResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -31,6 +32,7 @@ func (r *adapterResource) Metadata(_ context.Context, req resource.MetadataReque
 func (r *adapterResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{Description: "Manages a Red Team adapter script and its complete variable key set. Defaults to draft writes without execution. Explicit validate=true executes through an existing Network Broker channel.", Attributes: map[string]schema.Attribute{
 		"id":                          schema.StringAttribute{Computed: true, Description: "Adapter UUID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+		"workspace_id":                tfutil.WorkspaceIDSchemaAttribute("AIRS workspace ID scoping this Red Team adapter. Required for new resources; existing state without workspace_id remains grandfathered in place.", ""),
 		"name":                        schema.StringAttribute{Required: true, Description: "Adapter name.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
 		"description":                 schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), Description: "Adapter description."},
 		"script":                      schema.StringAttribute{Required: true, Sensitive: true, Description: "Plaintext Python adapter script. Base64 encoding is internal; scripts may contain credentials.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
@@ -53,6 +55,9 @@ func (r *adapterResource) Configure(_ context.Context, req resource.ConfigureReq
 		r.client = c
 	}
 }
+func (r *adapterResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	tfutil.RequireWorkspaceIDOnCreate(ctx, req, resp, "red team adapter")
+}
 func (r *adapterResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan adapterModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -64,7 +69,8 @@ func (r *adapterResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 	execute := plan.Validate.ValueBool()
-	remote, err := r.client.Adapters.Create(ctx, body, redteam.AdapterWriteOpts{Validate: &execute})
+	scoped := redTeamWorkspaceClient(r.client, plan.WorkspaceID)
+	remote, err := scoped.Adapters.Create(ctx, body, redteam.AdapterWriteOpts{Validate: &execute})
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to create adapter", safeTargetError(err))
 		return
@@ -78,7 +84,8 @@ func (r *adapterResource) Read(ctx context.Context, req resource.ReadRequest, re
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	remote, err := r.client.Adapters.Get(ctx, state.ID.ValueString())
+	scoped := redTeamWorkspaceClient(r.client, state.WorkspaceID)
+	remote, err := scoped.Adapters.Get(ctx, state.ID.ValueString())
 	if tfutil.IsNotFound(err) {
 		resp.State.RemoveResource(ctx)
 		return
@@ -103,7 +110,8 @@ func (r *adapterResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 	update := rtschema.CustomTargetAdapterUpdateRequest(body)
 	execute := plan.Validate.ValueBool()
-	remote, err := r.client.Adapters.Update(ctx, state.ID.ValueString(), update, redteam.AdapterWriteOpts{Validate: &execute})
+	scoped := redTeamWorkspaceClient(r.client, plan.WorkspaceID)
+	remote, err := scoped.Adapters.Update(ctx, state.ID.ValueString(), update, redteam.AdapterWriteOpts{Validate: &execute})
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to update adapter", safeTargetError(err))
 		return
@@ -117,9 +125,10 @@ func (r *adapterResource) Delete(ctx context.Context, req resource.DeleteRequest
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	err := r.client.Adapters.Delete(ctx, state.ID.ValueString())
+	scoped := redTeamWorkspaceClient(r.client, state.WorkspaceID)
+	err := scoped.Adapters.Delete(ctx, state.ID.ValueString())
 	tfutil.FinishDelete(ctx, err, "red team adapter", func(ctx context.Context) (bool, error) {
-		_, err := r.client.Adapters.Get(ctx, state.ID.ValueString())
+		_, err := scoped.Adapters.Get(ctx, state.ID.ValueString())
 		if tfutil.IsNotFound(err) {
 			return true, nil
 		}
@@ -127,12 +136,22 @@ func (r *adapterResource) Delete(ctx context.Context, req resource.DeleteRequest
 	}, &resp.Diagnostics)
 }
 func (r *adapterResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	remote, err := r.client.Adapters.Get(ctx, req.ID)
+	wsID, adapterID := tfutil.SplitWorkspaceImportID(req.ID)
+	wsVal := types.StringNull()
+	if wsID != "" {
+		wsVal = types.StringValue(wsID)
+	}
+	scoped := redTeamWorkspaceClient(r.client, wsVal)
+	remote, err := scoped.Adapters.Get(ctx, adapterID)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to import adapter", safeTargetError(err))
 		return
 	}
-	state := adapterModel{Validate: types.BoolValue(remote.Status == rtschema.CustomTargetAdapterStatusActive), ValidationPrompt: types.StringValue("Terraform adapter validation")}
+	state := adapterModel{
+		WorkspaceID:      wsVal,
+		Validate:         types.BoolValue(remote.Status == rtschema.CustomTargetAdapterStatusActive),
+		ValidationPrompt: types.StringValue("Terraform adapter validation"),
+	}
 	mapAdapter(ctx, remote, &state, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	resp.Diagnostics.AddWarning("Imported adapter execution setting", "Import and refresh do not execute scripts. Match validate to the imported state for a no-op plan; future writes with validate=true execute the script. Keep every variable key, using null for redacted secrets.")
