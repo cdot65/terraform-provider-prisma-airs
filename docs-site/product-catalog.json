@@ -196,6 +196,10 @@
       {
         "name": "prisma-airs_gateway_workspace",
         "guide": "resources/gateway-workspace"
+      },
+      {
+        "name": "prisma-airs_gateway_egress_allowlist",
+        "guide": "resources/gateway-egress-allowlist"
       }
     ],
     "data_sources": [
@@ -258,6 +262,10 @@
       {
         "name": "prisma-airs_gateway_workspaces",
         "guide": "data-sources/gateway-workspaces"
+      },
+      {
+        "name": "prisma-airs_gateway_egress_allowlists",
+        "guide": "data-sources/gateway-egress-allowlists"
       },
       {
         "name": "prisma-airs_gateway_ai_providers",

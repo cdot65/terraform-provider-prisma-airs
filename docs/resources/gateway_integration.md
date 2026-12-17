@@ -61,5 +61,6 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `organisation_id` | `string` | computed | — | Internal organisation UUID from reads; writes use the shared TSG ID. |
 | `pricing_adjustments` | `dynamic` | optional, computed | — | Native HCL pricing adjustments. |
 | `secret_mappings` | `dynamic` | optional, computed | — | Native HCL mappings: target_field, secret_reference_id and optional secret_key/value_format. |
-| `slug` | `string` | computed | — | Server-assigned resource slug. |
+| `slug` | `string` | optional, computed | — | Optional caller-chosen immutable integration slug on create; server-assigned when omitted. |
 | `status` | `string` | computed | — | Remote lifecycle status; externally archived objects leave Terraform state. |
+| `tags` | `map(string)` | optional | — | Optional key-value tags. Removing a previously configured map clears tags remotely. |
