@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Terraform provider for Palo Alto Networks Prisma AIRS. Built on the [prisma-airs-go](https://github.com/cdot65/prisma-airs-go) SDK. Organized around AI Runtime Security, AI Red Teaming, AI Gateway, and AI Supply Chain Security. Gateway manages configuration objects; Supply Chain Security covers Model Security groups/rules and Skill Scanning registration, policy and trust.
+Terraform provider for Palo Alto Networks Prisma AIRS. Built on the [prisma-airs-go](https://github.com/cdot65/prisma-airs-go) SDK (v0.10.0). Organized around five product modules: Platform & Workspaces (`TopLevel: true`), AI Runtime Security, AI Red Teaming, AI Gateway, and AI Supply Chain Security (34 resources, 38 data sources).
 
 ## Commands
 
@@ -35,43 +35,45 @@ Note: `GOPRIVATE=github.com/cdot65/*` is set in the Makefile. For manual go comm
 
 ## Architecture
 
-**Terraform Plugin Framework** (not SDKv2) — uses `terraform-plugin-framework` for typed schemas, plan modifiers, and validators.
+**Terraform Plugin Framework** (not SDKv2) — uses `terraform-plugin-framework` for typed schemas, plan modifiers, validators, and `ResourceWithMoveState`.
 
 ```
 main.go                         # provider server entry point
-internal/provider/              # shared configuration, catalog composition, acceptance tests
-internal/product/               # product definition and opaque client slots
-internal/products/catalog.go    # product inventory, including Gateway
-internal/products/runtime/      # Runtime Security lifecycle, data sources, SDK adapter
-internal/products/gateway/     # Gateway management, bindings and metadata discovery
-internal/products/redteam/      # Red Teaming lifecycle and native target inputs
-internal/products/supplychain/  # Model Security and Skill Scanning, product-owned clients
-internal/tfutil/                # shared SDK error/deletion handling
+internal/provider/              # shared configuration, catalog composition, acceptance & CLI tests
+internal/product/               # product definition, TopLevel/TypePrefix, opaque client slots
+internal/products/catalog.go    # 5-product inventory
+internal/products/platform/     # parent AIRS workspaces (MoveState), SCM IAM scopes & access policies
+internal/products/runtime/      # workspace-scoped Runtime Security lifecycle, data sources, SDK adapter
+internal/products/gateway/      # workspace-scoped Gateway management, egress allowlist, tags, slugs
+internal/products/redteam/      # workspace-scoped Red Teaming lifecycle, adapters, native target inputs
+internal/products/supplychain/  # unified SCSGs, Model Security (MoveState), GA artifact overrides/scans, legacy Skill Scanning
+internal/tfutil/                # shared SDK error/outcome classification, verified delete, workspace scoping helpers
 cmd/product-catalog/            # metadata for docs and schema consistency checks
 ```
 
-**SDK dependency:** `github.com/cdot65/prisma-airs-go` — private repo, requires `GOPRIVATE=github.com/cdot65/*`.
+**SDK dependency:** `github.com/cdot65/prisma-airs-go` (v0.10.0) — private repo, requires `GOPRIVATE=github.com/cdot65/*`. All SDK clients initialize with `WithoutResponseDefaults: true` for drift-accurate decoding.
 
-**Auth model:** Provider config → env var fallback. OAuth2 client_credentials for Management, Model Security, Red Team.
+**Auth model:** Provider config → env var fallback. OAuth2 `client_credentials` for all domains. Top-level `workspace_service_endpoint` and `iam_endpoint` live at provider root (deprecated `gateway.iam_endpoint` falls back when non-conflicting).
 
-**Client initialization:** `provider.Configure()` resolves shared defaults and nested product endpoints. Each product constructs its SDK client; opaque product-owned slots are passed via `req.ProviderData`.
+**Client initialization:** `provider.Configure()` resolves shared defaults, parent endpoints, and nested product endpoints. Each product constructs its SDK client; opaque product-owned slots are passed via `req.ProviderData`.
 
 ## Conventions
 
-- Go 1.25.6 minimum (see go.mod)
+- Go 1.25.6 minimum (see `go.mod`)
 - All resources implement `resource.Resource` + `resource.ResourceWithImportState`
+- State migrations across renamed types use `resource.ResourceWithMoveState` (`prisma-airs_gateway_workspace` → `prisma-airs_workspace`, `prisma-airs_supply_chain_security_group` → `prisma-airs_supply_chain_model_security_group`)
 - All data sources implement `datasource.DataSource`
 - Test files: `*_test.go` alongside source, use `testAccProtoV6ProviderFactories`
 - Acceptance tests gated by `TF_ACC=1` env var
-- Resource naming: `prisma-airs_<product>_<resource>` (e.g., `prisma-airs_runtime_security_profile`)
+- Resource naming: `prisma-airs_<resource>` for `platform` (`TopLevel: true`), `prisma-airs_<product>_<resource>` for product modules
 - Schema field naming: snake_case matching Terraform conventions
-- SDK model fields mapped to `types.String`, `types.Bool`, `types.Int64`, etc.
+- Never echo raw upstream HTTP response bodies or secrets in Terraform diagnostics
 
 ## CI/CD
 
 - **ci.yml**: gofmt check, go vet, golangci-lint
 - **test.yml**: `go test -race` matrix across Go versions
-- **deploy-docs.yml**: Docusaurus checks → GitHub Pages on push to main
+- **deploy-docs.yml**: Docusaurus checks (content, schema, typecheck, build, browser & Harness pixel parity) → GitHub Pages on push to main
 - **release.yml**: GoReleaser for Terraform provider binary distribution
 
 ## Docs

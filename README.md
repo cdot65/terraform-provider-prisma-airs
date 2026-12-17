@@ -9,7 +9,7 @@ Terraform provider for Palo Alto Networks **Prisma AIRS** — manage AI security
 
 Built on the [prisma-airs-go](https://github.com/cdot65/prisma-airs-go) SDK using the [Terraform Plugin Framework](https://developer.hashicorp.com/terraform/plugin/framework).
 
-The provider uses published Go SDK v0.9.0 for directional Runtime security profiles, coordinated Gateway workspaces, and Skill Scanning, with native HCL and a Terraform 1.11+ write-only authorization-code input. Review the [migration guide](https://cdot65.github.io/terraform-provider-prisma-airs/guides/migration/) before upgrading existing configurations and state.
+The provider uses published Go SDK v0.10.0 for parent-level AIRS workspaces and SCM IAM access policies, cross-product workspace scoping, directional Runtime security profiles, AI Gateway management (including egress allowlists, tags, and custom slugs), and unified Supply Chain Security Groups and GA Agent/Skill artifact security — with zero-downtime `moved {}` migration for existing state. Review the [migration guide](https://cdot65.github.io/terraform-provider-prisma-airs/guides/migration/) before upgrading existing configurations and state.
 
 ## Quick Start
 
@@ -18,7 +18,7 @@ terraform {
   required_providers {
     prisma-airs = {
       source  = "cdot65/prisma-airs"
-      version = "~> 0.13.0"
+      version = "~> 0.14.0"
     }
   }
 }
@@ -35,14 +35,17 @@ terraform init && terraform apply
 
 ## Coverage
 
+34 resources and 38 data sources across five domains:
+
 | Product | Current functionality |
 | --- | --- |
-| AI Runtime Security | Profiles, topics, API keys, customer apps, DLP and deployment catalogs |
-| AI Red Teaming | Targets and custom prompt sets |
-| AI Gateway | 16 management resources and 15 discovery data sources |
-| AI Supply Chain Security | Model Security groups/rules plus Skill Scanning tenant instances, policy rules, trusted skills, and scan discovery |
+| Platform & Workspaces | Parent workspaces (`prisma-airs_workspace` with `moved {}` from Gateway workspaces), SCM IAM access policies, and workspace/policy discovery (2 resources, 3 data sources) |
+| AI Runtime Security | Workspace-scoped directional profiles, topics, API keys, customer apps, DLP and deployment catalogs (4 resources, 2 data sources) |
+| AI Red Teaming | Workspace-scoped targets, adapters, custom prompt sets, and adapter discovery (3 resources, 2 data sources) |
+| AI Gateway | 17 management resources and 17 discovery data sources including egress allowlists, clearable tags, custom slugs, and workspace-scoped routing |
+| AI Supply Chain Security | Unified Supply Chain Security Groups & rule instances, delineated Model Security groups (`moved {}` migration), GA artifact overrides/artifacts/scans, rule catalog filtering, and legacy Skill Scanning preview (8 resources, 14 data sources) |
 
-See the [generated product catalog](https://cdot65.github.io/terraform-provider-prisma-airs/reference/) for exact Terraform names. Endpoint overrides use optional `runtime`, `red_team`, `gateway`, and `supply_chain` blocks; credentials remain shared.
+See the [generated product catalog](https://cdot65.github.io/terraform-provider-prisma-airs/reference/) for exact Terraform names. Parent endpoint overrides (`workspace_service_endpoint`, `iam_endpoint`) live at the provider root; product overrides use optional `runtime`, `red_team`, `gateway`, and `supply_chain` blocks; credentials remain shared.
 
 ## Documentation
 
