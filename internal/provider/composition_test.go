@@ -133,7 +133,7 @@ func TestProductCatalogMatchesProtocolSchema(t *testing.T) {
 			sources[entry.Name] = true
 		}
 	}
-	if len(wantLabels) != 0 || len(resources) != 29 || len(sources) != 33 || len(response.ResourceSchemas) != len(resources) || len(response.DataSourceSchemas) != len(sources) {
+	if len(wantLabels) != 0 || len(resources) != 30 || len(sources) != 34 || len(response.ResourceSchemas) != len(resources) || len(response.DataSourceSchemas) != len(sources) {
 		t.Fatalf("catalog has missing or unclassified types: wantLabels=%v resources=%d sources=%d", wantLabels, len(resources), len(sources))
 	}
 	if !response.ResourceSchemas["prisma-airs_gateway_workspace"].Block.Deprecated {

@@ -33,14 +33,14 @@ type field struct {
 	choices                                                    []string
 }
 type definition struct {
-	name, description                                 string
-	fields                                            map[string]field
-	create                                            func(context.Context, *client, document) (document, error)
-	read                                              func(context.Context, *client, string, string) (document, error)
-	update                                            func(context.Context, *client, string, string, document) (document, error)
-	delete                                            func(context.Context, *client, string, string) error
-	list                                              func(context.Context, *client, string, int64, int64) ([]document, int64, error)
-	workspace, pagination, scopedImport, organisation bool
+	name, description                                             string
+	fields                                                        map[string]field
+	create                                                        func(context.Context, *client, document) (document, error)
+	read                                                          func(context.Context, *client, string, string) (document, error)
+	update                                                        func(context.Context, *client, string, string, document) (document, error)
+	delete                                                        func(context.Context, *client, string, string) error
+	list                                                          func(context.Context, *client, string, int64, int64, *string) ([]document, int64, error)
+	workspace, pagination, scopedImport, organisation, tagsFilter bool
 }
 
 type gatewayResource struct {
@@ -82,6 +82,8 @@ func (f field) attribute() schema.Attribute {
 			x.PlanModifiers = []planmodifier.Set{setplanmodifier.RequiresReplace()}
 		}
 		return x
+	case "string_map":
+		return schema.MapAttribute{Description: f.description, ElementType: types.StringType, Optional: true}
 	case "object", "array":
 		x := schema.DynamicAttribute{Description: f.description, Required: f.required, Optional: optional, Computed: computed, Sensitive: f.sensitive}
 		if f.immutable {
@@ -93,7 +95,7 @@ func (f field) attribute() schema.Attribute {
 		return x
 	default:
 		x := schema.StringAttribute{Description: f.description, Required: f.required, Optional: optional, Computed: computed, Sensitive: f.sensitive}
-		if f.required {
+		if f.required || (f.immutable && !f.computed) {
 			x.Validators = []validator.String{stringvalidator.LengthAtLeast(1)}
 		}
 		if len(f.choices) > 0 {
@@ -290,6 +292,18 @@ func (r *gatewayResource) mapState(ctx context.Context, prior types.Object, remo
 		if f.kind == "timestamp" {
 			value = equivalentTimestamp(value, old)
 		}
+		if f.kind == "string_map" {
+			if old.IsNull() {
+				if value == nil {
+					values[k] = types.MapNull(types.StringType)
+					continue
+				}
+				if m, ok := value.(map[string]any); ok && len(m) == 0 {
+					values[k] = types.MapNull(types.StringType)
+					continue
+				}
+			}
+		}
 		v, e := readNative(ctx, value, old)
 		if f.kind == "checks" {
 			v, e = readChecks(ctx, value, old.(types.List))
@@ -454,8 +468,11 @@ func (r *gatewayResource) Read(ctx context.Context, req resource.ReadRequest, re
 func (r *gatewayResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	var model types.Object
+	var model, prior types.Object
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &model)...)
+	if req.State.Raw.Type() != nil && !req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -463,6 +480,13 @@ func (r *gatewayResource) Update(ctx context.Context, req resource.UpdateRequest
 	body := r.body(model, true, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if !prior.IsNull() && !prior.IsUnknown() {
+		for k, f := range r.definition.fields {
+			if f.kind == "string_map" && model.Attributes()[k].IsNull() && !prior.Attributes()[k].IsNull() {
+				body[k] = nil
+			}
+		}
 	}
 	receipt, e := r.definition.update(ctx, r.client, id, w, body)
 	if e != nil {
@@ -589,7 +613,7 @@ func (r *gatewayResource) validateImportScope(ctx context.Context, remote docume
 	}
 	seen := map[string]bool{}
 	for page := int64(1); page <= 1000; page++ {
-		items, _, err := r.definition.list(ctx, r.client, workspace, 100, page)
+		items, _, err := r.definition.list(ctx, r.client, workspace, 100, page, nil)
 		if err != nil {
 			return err
 		}

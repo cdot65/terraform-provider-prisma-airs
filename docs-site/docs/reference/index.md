@@ -58,6 +58,7 @@ See [provider configuration](provider-configuration.md), [environment variables]
 | `prisma-airs_gateway_integration_workspace_binding` | Resource | [Lifecycle](../resources/gateway-integration-workspace-binding.md) | [Attributes](generated/prisma-airs_gateway_integration_workspace_binding.md) |
 | `prisma-airs_gateway_mcp_integration_workspace_binding` | Resource | [Lifecycle](../resources/gateway-mcp-integration-workspace-binding.md) | [Attributes](generated/prisma-airs_gateway_mcp_integration_workspace_binding.md) |
 | `prisma-airs_gateway_workspace` | Resource | [Lifecycle](../resources/gateway-workspace.md) | [Attributes](generated/prisma-airs_gateway_workspace.md) |
+| `prisma-airs_gateway_egress_allowlist` | Resource | [Lifecycle](../resources/gateway-egress-allowlist.md) | [Attributes](generated/prisma-airs_gateway_egress_allowlist.md) |
 | `prisma-airs_gateway_configs` | Data source | [Lifecycle](../data-sources/gateway-configs.md) | [Attributes](generated/prisma-airs_gateway_configs.md) |
 | `prisma-airs_gateway_guardrails` | Data source | [Lifecycle](../data-sources/gateway-guardrails.md) | [Attributes](generated/prisma-airs_gateway_guardrails.md) |
 | `prisma-airs_gateway_org_guardrails` | Data source | [Lifecycle](../data-sources/gateway-org-guardrails.md) | [Attributes](generated/prisma-airs_gateway_org_guardrails.md) |
@@ -73,6 +74,7 @@ See [provider configuration](provider-configuration.md), [environment variables]
 | `prisma-airs_gateway_deployments` | Data source | [Lifecycle](../data-sources/gateway-deployments.md) | [Attributes](generated/prisma-airs_gateway_deployments.md) |
 | `prisma-airs_gateway_workspace` | Data source | [Lifecycle](../data-sources/gateway-workspace.md) | [Attributes](generated/data-source-prisma-airs_gateway_workspace.md) |
 | `prisma-airs_gateway_workspaces` | Data source | [Lifecycle](../data-sources/gateway-workspaces.md) | [Attributes](generated/prisma-airs_gateway_workspaces.md) |
+| `prisma-airs_gateway_egress_allowlists` | Data source | [Lifecycle](../data-sources/gateway-egress-allowlists.md) | [Attributes](generated/prisma-airs_gateway_egress_allowlists.md) |
 | `prisma-airs_gateway_ai_providers` | Data source | [Lifecycle](../data-sources/gateway-ai-providers.md) | [Attributes](generated/prisma-airs_gateway_ai_providers.md) |
 
 ## AI Supply Chain Security

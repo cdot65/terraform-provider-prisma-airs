@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	gw "github.com/cdot65/prisma-airs-go/aisec/gateway"
 	"github.com/cdot65/prisma-airs-provider/internal/product"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -60,6 +61,9 @@ func (d *gatewayDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 		attrs["page_size"] = schema.Int64Attribute{Optional: true, Description: "Results per page (default 100).", Validators: []validator.Int64{int64validator.Between(1, 100)}}
 		attrs["current_page"] = schema.Int64Attribute{Optional: true, Description: "One-based page index (default 1).", Validators: []validator.Int64{int64validator.AtLeast(1)}}
 	}
+	if d.definition.tagsFilter {
+		attrs["tags"] = schema.MapAttribute{Optional: true, ElementType: types.StringType, Description: "Optional key-value tag filter encoded as JSON for Gateway list filtering."}
+	}
 	resp.Schema = schema.Schema{Description: "Lists Gateway " + plural(d.definition.name) + " metadata. This is a read-only page, not an exhaustive inventory; archived records may be returned. No secrets are stored.", Attributes: attrs}
 }
 func (d *gatewayDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
@@ -90,7 +94,21 @@ func (d *gatewayDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	if x, ok := values["current_page"].(types.Int64); ok && !x.IsNull() && !x.IsUnknown() {
 		page = x.ValueInt64()
 	}
-	items, total, e := d.definition.list(ctx, d.client, w, size, page)
+	var tagsFilter *string
+	if x, ok := values["tags"].(types.Map); ok && !x.IsNull() && !x.IsUnknown() {
+		rawTags := map[string]string{}
+		resp.Diagnostics.Append(x.ElementsAs(ctx, &rawTags, false)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		encoded, err := gw.MCPTagsFilter(rawTags)
+		if err != nil {
+			resp.Diagnostics.AddError("Invalid Gateway tags filter", gatewayError(err))
+			return
+		}
+		tagsFilter = &encoded
+	}
+	items, total, e := d.definition.list(ctx, d.client, w, size, page, tagsFilter)
 	if e != nil {
 		resp.Diagnostics.AddError("Failed to list Gateway "+plural(d.definition.name), gatewayError(e))
 		return

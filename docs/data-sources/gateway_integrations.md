@@ -34,6 +34,7 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `current_page` | `number` | optional | — | One-based page index (default 1). |
 | `items` | `list(object)` | computed | — | Safe resource metadata for the returned page. Credentials and config documents are never included. |
 | `page_size` | `number` | optional | — | Results per page (default 100). |
+| `tags` | `map(string)` | optional | — | Optional key-value tag filter encoded as JSON for Gateway list filtering. |
 | `total_count` | `number` | computed | — | Server-reported total where available; otherwise the number of returned items. |
 
 #### Attributes.items

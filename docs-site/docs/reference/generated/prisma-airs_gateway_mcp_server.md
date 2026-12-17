@@ -19,4 +19,5 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `organisation_id` | `string` | computed | — | Internal organisation UUID from reads; writes use the shared TSG ID. |
 | `slug` | `string` | computed | — | Server-assigned resource slug. |
 | `status` | `string` | computed | — | Remote lifecycle status; externally archived objects leave Terraform state. |
+| `tags` | `map(string)` | optional | — | Optional key-value tags. Removing a previously configured map clears tags remotely. |
 | `workspace_id` | `string` | required | — | AIRS workspace UUID, such as prisma-airs_workspace.id. |

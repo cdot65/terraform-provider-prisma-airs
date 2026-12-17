@@ -57,5 +57,6 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `secret_mappings` | `dynamic` | optional, computed | — | Native HCL secret reference mappings. |
 | `slug` | `string` | computed | — | Server-assigned resource slug. |
 | `status` | `string` | computed | — | Remote lifecycle status; externally archived objects leave Terraform state. |
+| `tags` | `map(string)` | optional | — | Optional key-value tags. Removing a previously configured map clears tags remotely. |
 | `transport` | `string` | required | — | MCP transport type. |
 | `url` | `string` | required | — | MCP endpoint URL. |
