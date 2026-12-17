@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	gw "github.com/cdot65/prisma-airs-go/aisec/gateway"
 	parity "github.com/cdot65/prisma-airs-go/aisec/parity/schema"
 	"github.com/cdot65/prisma-airs-provider/internal/product"
+	"github.com/cdot65/prisma-airs-provider/internal/tfutil"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -203,7 +203,7 @@ func (r *workspaceResource) recoverScope(ctx context.Context, m types.Object, d 
 		d.AddError("Scope creation outcome cannot be owned", "The scope does not match the retained creation token. No IAM writes are permitted; resolve the name collision explicitly.")
 		return m, false
 	}
-	if !dedicatedScope(scope, workspaceValue(m, "scope_name"), "", r.client.organisation, false, d) {
+	if !dedicatedScope(scope, workspaceValue(m, "scope_name"), "", "", r.client.organisation, false, d) {
 		return m, false
 	}
 	m = workspaceChange(m, "scope_owned", true)
@@ -229,14 +229,14 @@ func (r *workspaceResource) reconcileWorkspace(ctx context.Context, m types.Obje
 	return m, true
 }
 func (r *workspaceResource) bindScope(ctx context.Context, m types.Object, d *diag.Diagnostics) (types.Object, bool) {
-	name, slug := workspaceValue(m, "scope_name"), workspaceValue(m, "slug")
+	name, id, slug := workspaceValue(m, "scope_name"), workspaceValue(m, "id"), workspaceValue(m, "slug")
 	scope, err := r.client.sdk.IAMScopes.Get(ctx, name)
 	if err != nil {
 		r.fail(d, "scope binding preflight", err)
 		return m, false
 	}
 	if workspaceFlag(m, "scope_owned") {
-		if !dedicatedScope(scope, name, slug, r.client.organisation, false, d) {
+		if !dedicatedScope(scope, name, id, slug, r.client.organisation, false, d) {
 			return m, false
 		}
 		if len(scope.Resources) == 0 {
@@ -251,7 +251,7 @@ func (r *workspaceResource) bindScope(ctx context.Context, m types.Object, d *di
 				return m, false
 			}
 		}
-		if !dedicatedScope(scope, name, slug, r.client.organisation, true, d) {
+		if !dedicatedScope(scope, name, id, slug, r.client.organisation, true, d) {
 			return m, false
 		}
 	} else if scope.Name != name || scope.TSGID != r.client.organisation {
@@ -260,7 +260,7 @@ func (r *workspaceResource) bindScope(ctx context.Context, m types.Object, d *di
 	}
 	bound := false
 	for _, binding := range scope.Resources {
-		if binding.ResourceType == "workspace" && binding.ResourceID == slug {
+		if workspaceBindingMatches(binding, id, slug) {
 			bound = true
 		}
 	}
@@ -302,7 +302,7 @@ func (r *workspaceResource) provision(ctx context.Context, m types.Object, state
 		}
 		receipt, err := r.client.sdk.Workspaces.Create(ctx, q)
 		if err != nil {
-			if workspaceRejected(err) {
+			if tfutil.IsRejected(err) {
 				m = workspaceChange(m, "provisioning_stage", "scope_ready")
 				workspaceCheckpoint(ctx, state, m, d)
 			}
@@ -383,13 +383,13 @@ func (r *workspaceResource) Create(ctx context.Context, req resource.CreateReque
 		}
 		receipt, err := r.client.sdk.IAMScopes.Create(ctx, gw.IAMScopeCreateInput{Name: scope, Description: workspaceScopeDescription(m)})
 		if err != nil {
-			if workspaceRejected(err) {
+			if tfutil.IsRejected(err) {
 				resp.State.RemoveResource(ctx)
 			}
 			r.fail(&resp.Diagnostics, "scope creation", err)
 			return
 		}
-		if !dedicatedScope(receipt, scope, "", r.client.organisation, false, &resp.Diagnostics) {
+		if !dedicatedScope(receipt, scope, "", "", r.client.organisation, false, &resp.Diagnostics) {
 			return
 		}
 		m = workspaceChange(m, "scope_owned", true)
@@ -470,12 +470,12 @@ func (r *workspaceResource) Read(ctx context.Context, req resource.ReadRequest, 
 			resp.Diagnostics.AddError("Unexpected IAM scope identity", "Returned scope name and tenant differ from recorded identity.")
 			return
 		}
-		if workspaceFlag(m, "scope_owned") && !dedicatedScope(scope, workspaceValue(m, "scope_name"), workspaceValue(m, "slug"), r.client.organisation, false, &resp.Diagnostics) {
+		if workspaceFlag(m, "scope_owned") && !dedicatedScope(scope, workspaceValue(m, "scope_name"), workspaceValue(m, "id"), workspaceValue(m, "slug"), r.client.organisation, false, &resp.Diagnostics) {
 			return
 		}
 		bound := false
 		for _, binding := range scope.Resources {
-			if binding.ResourceType == "workspace" && binding.ResourceID == workspaceValue(m, "slug") {
+			if workspaceBindingMatches(binding, workspaceValue(m, "id"), workspaceValue(m, "slug")) {
 				bound = true
 			}
 		}
@@ -641,7 +641,7 @@ func (r *workspaceResource) Delete(ctx context.Context, req resource.DeleteReque
 				r.fail(&resp.Diagnostics, "scope cleanup preflight", err)
 				return
 			}
-			if !dedicatedScope(record, scope, workspaceValue(m, "slug"), r.client.organisation, false, &resp.Diagnostics) {
+			if !dedicatedScope(record, scope, workspaceValue(m, "id"), workspaceValue(m, "slug"), r.client.organisation, false, &resp.Diagnostics) {
 				return
 			}
 			if err = r.client.sdk.IAMScopes.Delete(ctx, scope); err != nil {
@@ -669,7 +669,7 @@ func (r *workspaceResource) checkOwnedScope(ctx context.Context, m types.Object,
 		r.fail(d, "scope ownership check", err)
 		return false
 	}
-	return dedicatedScope(scope, workspaceValue(m, "scope_name"), workspaceValue(m, "slug"), r.client.organisation, false, d)
+	return dedicatedScope(scope, workspaceValue(m, "scope_name"), workspaceValue(m, "id"), workspaceValue(m, "slug"), r.client.organisation, false, d)
 }
 
 func workspaceIdentity(m types.Object, remote document, applied bool) error {
@@ -686,13 +686,6 @@ func workspaceIdentity(m types.Object, remote document, applied bool) error {
 		return &inputShapeError{field: "name", detail: "was not confirmed after the write"}
 	}
 	return nil
-}
-
-// A typed, explicit client rejection is distinct from timeout, throttling,
-// transport failure or undecodable success, whose POST outcome remains uncertain.
-func workspaceRejected(err error) bool {
-	var sdkErr *aisec.AISecSDKError
-	return errors.As(err, &sdkErr) && sdkErr.StatusCode >= 400 && sdkErr.StatusCode < 500 && sdkErr.StatusCode != 408 && sdkErr.StatusCode != 425 && sdkErr.StatusCode != 429
 }
 
 // Admin detail decorates the label with the icon; list rows use the plain label.

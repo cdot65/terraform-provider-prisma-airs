@@ -20,6 +20,29 @@ func IsConflict(err error) bool {
 	return errors.Is(err, aisec.ErrConflict)
 }
 
+// IsRejected reports whether err is a typed SDK failure whose remote mutation
+// definitely did not apply (not sent or explicitly rejected with a non-ambiguous 4xx).
+func IsRejected(err error) bool {
+	var sdkErr *aisec.AISecSDKError
+	if !errors.As(err, &sdkErr) {
+		return false
+	}
+	return sdkErr.RemoteOutcome == aisec.RemoteOutcomeRejected || sdkErr.RemoteOutcome == aisec.RemoteOutcomeNotSent
+}
+
+// OutcomeUnknown reports whether a failed mutation may still have applied remotely
+// (timeout, throttling, 5xx, undecodable 2xx, or untyped transport error).
+func OutcomeUnknown(err error) bool {
+	if err == nil {
+		return false
+	}
+	var sdkErr *aisec.AISecSDKError
+	if errors.As(err, &sdkErr) {
+		return sdkErr.RemoteOutcome == aisec.RemoteOutcomeUnknown
+	}
+	return true
+}
+
 // IsUndecodableSuccess reports whether err is the SDK's "HTTP success but the
 // body could not be decoded" failure. The remote operation may have completed,
 // so callers must refresh before deciding whether to repeat or fail.

@@ -21,8 +21,14 @@ func Definition() product.Definition {
 			{New: NewDeploymentProfilesDataSource, Guide: "data-sources/deployment-profiles"},
 		},
 		Configure: func(c product.Credentials, endpoints map[string]string) (any, error) {
-			return airsruntime.NewClient(airsruntime.Opts{ClientID: c.ClientID, ClientSecret: c.ClientSecret, TsgID: c.TsgID,
-				TokenEndpoint: c.TokenEndpoint, APIEndpoint: endpoints["mgmt_endpoint"]})
+			return airsruntime.NewClient(airsruntime.Opts{
+				ClientID:                c.ClientID,
+				ClientSecret:            c.ClientSecret,
+				TsgID:                   c.TsgID,
+				TokenEndpoint:           c.TokenEndpoint,
+				APIEndpoint:             endpoints["mgmt_endpoint"],
+				WithoutResponseDefaults: true,
+			})
 		},
 	}
 }

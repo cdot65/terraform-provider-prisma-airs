@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	gw "github.com/cdot65/prisma-airs-go/aisec/gateway"
+	"github.com/cdot65/prisma-airs-provider/internal/product"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -934,5 +935,53 @@ func TestWorkspaceAcceptsCanonicalAIRSWorkspaceBinding(t *testing.T) {
 	defer h.mu.Unlock()
 	if h.scope || h.active {
 		t.Fatalf("managed destroy with canonical binding did not clean up: scope=%v active=%v", h.scope, h.active)
+	}
+}
+
+func TestGatewayDefinitionWiresWorkspaceServiceAndIAMEndpoints(t *testing.T) {
+	var wsHits, iamHits int
+	var wsTSGHeader string
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`))
+	}))
+	t.Cleanup(tokenSrv.Close)
+	wsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		wsHits++
+		wsTSGHeader = r.Header.Get("x-tsg-id")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"workspaces":[],"total_count":0,"limit":10,"offset":0}`))
+	}))
+	t.Cleanup(wsSrv.Close)
+	iamSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		iamHits++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"count":0,"items":[]}`))
+	}))
+	t.Cleanup(iamSrv.Close)
+
+	raw, err := Definition().Configure(product.Credentials{
+		ClientID:                 "cid",
+		ClientSecret:             "sec",
+		TsgID:                    "tsg-1",
+		TokenEndpoint:            tokenSrv.URL,
+		WorkspaceServiceEndpoint: wsSrv.URL,
+		IAMEndpoint:              iamSrv.URL,
+	}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := raw.(*client)
+	if _, err := c.sdk.WorkspaceService.List(context.Background(), gw.WorkspaceServiceListOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.sdk.IAMScopes.List(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if wsHits != 1 || iamHits != 1 {
+		t.Fatalf("expected 1 workspace service hit and 1 IAM hit, got ws=%d iam=%d", wsHits, iamHits)
+	}
+	if wsTSGHeader != "" {
+		t.Fatalf("expected WorkspaceService request to omit x-tsg-id header, got %q", wsTSGHeader)
 	}
 }

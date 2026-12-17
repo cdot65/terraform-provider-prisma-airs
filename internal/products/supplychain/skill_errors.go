@@ -3,7 +3,9 @@ package supplychain
 import (
 	"errors"
 	"fmt"
+
 	"github.com/cdot65/prisma-airs-go/aisec"
+	"github.com/cdot65/prisma-airs-provider/internal/tfutil"
 )
 
 // Upstream diagnostics can include finding content, authorization codes, and
@@ -32,9 +34,5 @@ func skillSafeError(err error) error {
 	return skillRedactedError{cause: err}
 }
 func mutationMayHaveApplied(err error) bool {
-	var sdk *aisec.AISecSDKError
-	if errors.As(err, &sdk) {
-		return sdk.StatusCode == 0 || sdk.StatusCode >= 500 || (sdk.StatusCode >= 200 && sdk.StatusCode < 300)
-	}
-	return err != nil
+	return tfutil.OutcomeUnknown(err)
 }

@@ -417,20 +417,57 @@ func TestParentIAMEndpointPrecedenceAndConflict(t *testing.T) {
 	}
 
 	// Legacy gateway.iam_endpoint fallback must still route IAM calls cleanly.
-	var iamHit bool
+	var iamHits int
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer","expires_in":3600}`))
 	}))
 	t.Cleanup(tokenSrv.Close)
+	adminSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"ws-1","name":"App","slug":"app","scope_name":"s1","description":null,"icon":null,"defaults":null,"usage_limits":null,"rate_limits":null,"status":"active","is_default":0,"organisation_id":"fixture-tsg","created_at":"2026-01-01T00:00:00Z","last_updated_at":"2026-01-01T00:00:00Z"}`))
+	}))
+	t.Cleanup(adminSrv.Close)
 	iamSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		iamHit = true
+		iamHits++
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"name":"s1","description":"","resources":[],"tsg_id":"fixture-tsg","id":"s1:fixture-tsg"}`))
 	}))
 	t.Cleanup(iamSrv.Close)
 
-	t.Setenv("PANW_IAM_ENDPOINT", "https://wrong.example.com")
+	invokeGatewayWorkspaceImport := func(configured provider.ConfigureResponse) {
+		t.Helper()
+		ctx := context.Background()
+		for _, def := range products.All() {
+			if def.ID != "gateway" {
+				continue
+			}
+			for _, entry := range def.Resources {
+				res := entry.New()
+				var meta resource.MetadataResponse
+				res.Metadata(ctx, resource.MetadataRequest{ProviderTypeName: "prisma-airs"}, &meta)
+				if meta.TypeName != "prisma-airs_gateway_workspace" {
+					continue
+				}
+				var sr resource.SchemaResponse
+				res.Schema(ctx, resource.SchemaRequest{}, &sr)
+				var cr resource.ConfigureResponse
+				res.(resource.ResourceWithConfigure).Configure(ctx, resource.ConfigureRequest{ProviderData: configured.ResourceData}, &cr)
+				if cr.Diagnostics.HasError() {
+					t.Fatal(cr.Diagnostics)
+				}
+				imp := resource.ImportStateResponse{State: tfsdk.State{Schema: sr.Schema}}
+				res.(resource.ResourceWithImportState).ImportState(ctx, resource.ImportStateRequest{ID: "ws-1/s1"}, &imp)
+				if imp.Diagnostics.HasError() {
+					t.Fatal(imp.Diagnostics)
+				}
+				return
+			}
+		}
+		t.Fatal("gateway_workspace resource not found")
+	}
+
+	t.Setenv("PANW_IAM_ENDPOINT", "http://127.0.0.1:1")
 	fallbackValues := map[string]string{
 		"client_id":      base["client_id"],
 		"client_secret":  base["client_secret"],
@@ -438,12 +475,26 @@ func TestParentIAMEndpointPrecedenceAndConflict(t *testing.T) {
 		"token_endpoint": tokenSrv.URL,
 	}
 	configured := configureFixture(t, fallbackValues, map[string]map[string]string{
-		"gateway": {"iam_endpoint": iamSrv.URL},
+		"gateway": {"admin_endpoint": adminSrv.URL, "iam_endpoint": iamSrv.URL},
 	})
-	// Trigger an IAM read through the Gateway workspace resource's client via Gateway workspace import/data source check
-	// by verifying the gateway client was constructed cleanly and no error occurred.
-	if configured.ResourceData == nil {
-		t.Fatal("expected configured provider data")
+	invokeGatewayWorkspaceImport(configured)
+	if iamHits != 1 {
+		t.Fatalf("expected legacy gateway.iam_endpoint fallback to hit IAM mock once, got %d", iamHits)
 	}
-	_ = iamHit
+
+	// Top-level iam_endpoint must override PANW_IAM_ENDPOINT and route IAM calls cleanly.
+	topValues := map[string]string{
+		"client_id":      base["client_id"],
+		"client_secret":  base["client_secret"],
+		"tsg_id":         base["tsg_id"],
+		"token_endpoint": tokenSrv.URL,
+		"iam_endpoint":   iamSrv.URL,
+	}
+	configuredTop := configureFixture(t, topValues, map[string]map[string]string{
+		"gateway": {"admin_endpoint": adminSrv.URL},
+	})
+	invokeGatewayWorkspaceImport(configuredTop)
+	if iamHits != 2 {
+		t.Fatalf("expected top-level iam_endpoint to hit IAM mock, got %d total hits", iamHits)
+	}
 }
