@@ -75,3 +75,36 @@ func TestFinishDelete(t *testing.T) {
 		})
 	}
 }
+
+func TestRemoteOutcomeHelpers(t *testing.T) {
+	cases := []struct {
+		name        string
+		err         error
+		wantReject  bool
+		wantUnknown bool
+	}{
+		{"nil", nil, false, false},
+		{"not sent validation", aisec.NewAISecSDKError("bad input", aisec.UserRequestPayloadError), true, false},
+		{"not sent oauth", aisec.NewAISecSDKError("auth failed", aisec.OAuthError), true, false},
+		{"rejected 400", httpErr(http.StatusBadRequest), true, false},
+		{"rejected 403", httpErr(http.StatusForbidden), true, false},
+		{"rejected 409", httpErr(http.StatusConflict), true, false},
+		{"wrapped rejected", fmt.Errorf("outer: %w", httpErr(http.StatusBadRequest)), true, false},
+		{"ambiguous 408", httpErr(http.StatusRequestTimeout), false, true},
+		{"ambiguous 425", httpErr(http.StatusTooEarly), false, true},
+		{"ambiguous 429", httpErr(http.StatusTooManyRequests), false, true},
+		{"ambiguous 503", aisec.NewHTTPError("down", aisec.ServerSideError, http.StatusServiceUnavailable), false, true},
+		{"ambiguous undecodable 200", undecodableErr(), false, true},
+		{"untyped error", errors.New("connection reset"), false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsRejected(tc.err); got != tc.wantReject {
+				t.Errorf("IsRejected=%v want %v", got, tc.wantReject)
+			}
+			if got := OutcomeUnknown(tc.err); got != tc.wantUnknown {
+				t.Errorf("OutcomeUnknown=%v want %v", got, tc.wantUnknown)
+			}
+		})
+	}
+}
