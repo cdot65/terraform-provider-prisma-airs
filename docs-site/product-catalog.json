@@ -301,6 +301,22 @@
     ],
     "resources": [
       {
+        "name": "prisma-airs_supply_chain_group",
+        "guide": "resources/supply-chain-group"
+      },
+      {
+        "name": "prisma-airs_supply_chain_group_rule",
+        "guide": "resources/supply-chain-group-rule"
+      },
+      {
+        "name": "prisma-airs_supply_chain_model_security_group",
+        "guide": "resources/supply-chain-model-security-group"
+      },
+      {
+        "name": "prisma-airs_supply_chain_artifact_override",
+        "guide": "resources/supply-chain-artifact-override"
+      },
+      {
         "name": "prisma-airs_supply_chain_security_group",
         "guide": "resources/model-security-group"
       },
@@ -318,6 +334,22 @@
       }
     ],
     "data_sources": [
+      {
+        "name": "prisma-airs_supply_chain_groups",
+        "guide": "data-sources/supply-chain-groups"
+      },
+      {
+        "name": "prisma-airs_supply_chain_artifact_overrides",
+        "guide": "data-sources/supply-chain-artifact-overrides"
+      },
+      {
+        "name": "prisma-airs_supply_chain_artifacts",
+        "guide": "data-sources/supply-chain-artifacts"
+      },
+      {
+        "name": "prisma-airs_supply_chain_artifact_scans",
+        "guide": "data-sources/supply-chain-artifact-scans"
+      },
       {
         "name": "prisma-airs_supply_chain_security_rules",
         "guide": "data-sources/model-security-rules"

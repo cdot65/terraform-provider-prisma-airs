@@ -81,10 +81,18 @@ See [provider configuration](provider-configuration.md), [environment variables]
 
 | Terraform type | Kind | Guide | Schema |
 | --- | --- | --- | --- |
+| `prisma-airs_supply_chain_group` | Resource | [Lifecycle](../resources/supply-chain-group.md) | [Attributes](generated/prisma-airs_supply_chain_group.md) |
+| `prisma-airs_supply_chain_group_rule` | Resource | [Lifecycle](../resources/supply-chain-group-rule.md) | [Attributes](generated/prisma-airs_supply_chain_group_rule.md) |
+| `prisma-airs_supply_chain_model_security_group` | Resource | [Lifecycle](../resources/supply-chain-model-security-group.md) | [Attributes](generated/prisma-airs_supply_chain_model_security_group.md) |
+| `prisma-airs_supply_chain_artifact_override` | Resource | [Lifecycle](../resources/supply-chain-artifact-override.md) | [Attributes](generated/prisma-airs_supply_chain_artifact_override.md) |
 | `prisma-airs_supply_chain_security_group` | Resource | [Lifecycle](../resources/model-security-group.md) | [Attributes](generated/prisma-airs_supply_chain_security_group.md) |
 | `prisma-airs_supply_chain_skill_scanning_instance` | Resource | [Lifecycle](../resources/skill-scanning-instance.md) | [Attributes](generated/prisma-airs_supply_chain_skill_scanning_instance.md) |
 | `prisma-airs_supply_chain_skill_scanning_rule` | Resource | [Lifecycle](../resources/skill-scanning-rule.md) | [Attributes](generated/prisma-airs_supply_chain_skill_scanning_rule.md) |
 | `prisma-airs_supply_chain_skill_scanning_override` | Resource | [Lifecycle](../resources/skill-scanning-override.md) | [Attributes](generated/prisma-airs_supply_chain_skill_scanning_override.md) |
+| `prisma-airs_supply_chain_groups` | Data source | [Lifecycle](../data-sources/supply-chain-groups.md) | [Attributes](generated/prisma-airs_supply_chain_groups.md) |
+| `prisma-airs_supply_chain_artifact_overrides` | Data source | [Lifecycle](../data-sources/supply-chain-artifact-overrides.md) | [Attributes](generated/prisma-airs_supply_chain_artifact_overrides.md) |
+| `prisma-airs_supply_chain_artifacts` | Data source | [Lifecycle](../data-sources/supply-chain-artifacts.md) | [Attributes](generated/prisma-airs_supply_chain_artifacts.md) |
+| `prisma-airs_supply_chain_artifact_scans` | Data source | [Lifecycle](../data-sources/supply-chain-artifact-scans.md) | [Attributes](generated/prisma-airs_supply_chain_artifact_scans.md) |
 | `prisma-airs_supply_chain_security_rules` | Data source | [Lifecycle](../data-sources/model-security-rules.md) | [Attributes](generated/prisma-airs_supply_chain_security_rules.md) |
 | `prisma-airs_supply_chain_skill_scanning_instance` | Data source | [Lifecycle](../data-sources/skill-scanning-instance.md) | [Attributes](generated/data-source-prisma-airs_supply_chain_skill_scanning_instance.md) |
 | `prisma-airs_supply_chain_skill_scanning_rules` | Data source | [Lifecycle](../data-sources/skill-scanning-rules.md) | [Attributes](generated/prisma-airs_supply_chain_skill_scanning_rules.md) |

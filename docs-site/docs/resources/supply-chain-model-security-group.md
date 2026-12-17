@@ -1,0 +1,46 @@
+# prisma-airs_supply_chain_model_security_group
+
+Manages a Model Security group in the Prisma AIRS Supply Chain Security API (`/v1/security-groups`). Use this resource for standalone Model Security groups, or use [`prisma-airs_supply_chain_group`](supply-chain-group.md) for unified Supply Chain Security Groups covering both models and agent skills.
+
+## Example Usage
+
+```hcl
+# Model Security group: Organize ML models by source type.
+resource "prisma-airs_supply_chain_model_security_group" "ml_models" {
+  name        = "production-ml-models"
+  description = "Security group for production ML models"
+  source_type = "HUGGING_FACE"
+}
+```
+
+## Migrating from `prisma-airs_supply_chain_security_group`
+
+Add a declarative Terraform `moved` block (Terraform 1.8+) to transfer existing state without modifying or recreating the remote group:
+
+```hcl
+# Migration: Move existing Model Security group state in place with zero diff.
+moved {
+  from = prisma-airs_supply_chain_security_group.ml_models
+  to   = prisma-airs_supply_chain_model_security_group.ml_models
+}
+
+resource "prisma-airs_supply_chain_model_security_group" "ml_models" {
+  name        = "production-ml-models"
+  description = "Security group for production ML models"
+  source_type = "HUGGING_FACE"
+}
+```
+
+## Import
+
+```bash
+terraform import prisma-airs_supply_chain_model_security_group.ml_models <uuid>
+```
+
+## Lifecycle
+
+Model Security entitlement is required. Changing `source_type` plans replacement; `name` and `description` update in place, and an explicit empty description clears the observed value. Destroy tombstones the group. Tombstoned groups are removed from state on refresh and rejected during import.
+
+## Complete schema
+
+See the [exact schema reference](../reference/generated/prisma-airs_supply_chain_model_security_group.md) for all attributes, types, and presence flags.
