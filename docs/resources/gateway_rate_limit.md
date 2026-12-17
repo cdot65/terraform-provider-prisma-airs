@@ -72,4 +72,4 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `type` | `string` | required | — | Rate measurement type. |
 | `unit` | `string` | required | — | Measurement unit, such as rpm. |
 | `value` | `number` | required | — | Rate threshold; zero is explicit. |
-| `workspace_id` | `string` | required | — | Gateway workspace UUID, including a managed gateway_workspace.id reference. |
+| `workspace_id` | `string` | required | — | AIRS workspace UUID, such as prisma-airs_workspace.id. |

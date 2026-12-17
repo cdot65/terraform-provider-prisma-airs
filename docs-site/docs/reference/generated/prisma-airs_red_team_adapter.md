@@ -21,6 +21,7 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `validate` | `bool` | optional, computed | — | Explicit execution opt-in on create/update. False saves DRAFT; true validates through Network Broker. Import sets true only for ACTIVE adapters without executing them. |
 | `validation_prompt` | `string` | optional, computed | yes | Transient prompt sent when validate=true; not recovered on import. |
 | `variables` | `map(object)` | optional, computed | yes | Complete desired key set. Omitted keys are deleted on update. Null preserves an existing SECRET with the same key/type. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID scoping this Red Team adapter. Required for new resources; existing state without workspace_id remains grandfathered in place. |
 
 ### Attributes.variables
 

@@ -23,4 +23,4 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `slug` | `string` | computed | — | Server-assigned resource slug. |
 | `status` | `string` | computed | — | Remote lifecycle status; externally archived objects leave Terraform state. |
 | `type` | `string` | required | — | Usage measurement type. |
-| `workspace_id` | `string` | required | — | Gateway workspace UUID, including a managed gateway_workspace.id reference. |
+| `workspace_id` | `string` | required | — | AIRS workspace UUID, such as prisma-airs_workspace.id. |

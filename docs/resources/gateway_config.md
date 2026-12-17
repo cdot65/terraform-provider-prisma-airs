@@ -74,4 +74,4 @@ See the [exact schema reference](https://cdot65.github.io/terraform-provider-pri
 | `slug` | `string` | computed | — | Server-assigned resource slug. |
 | `status` | `string` | computed | — | Remote lifecycle status; externally archived objects leave Terraform state. |
 | `version_id` | `string` | computed | — | Current immutable config revision UUID; changes on update. |
-| `workspace_id` | `string` | required | — | Gateway workspace UUID, including a managed gateway_workspace.id reference. |
+| `workspace_id` | `string` | required | — | AIRS workspace UUID, such as prisma-airs_workspace.id. |

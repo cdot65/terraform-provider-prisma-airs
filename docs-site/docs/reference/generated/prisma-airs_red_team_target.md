@@ -23,6 +23,7 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `unavailable_fields` | `list(string)` | computed | — | Payload/header paths explicitly redacted by the API. Writes require original values at these paths; no-op adoption does not. |
 | `updated_at` | `string` | computed | — | Update timestamp. |
 | `uuid` | `string` | computed | — | Target UUID. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID scoping this Red Team target. Required for new resources; existing state without workspace_id remains grandfathered in place. |
 
 ## adapter
 

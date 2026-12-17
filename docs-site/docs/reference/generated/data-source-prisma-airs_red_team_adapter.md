@@ -17,6 +17,7 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `script` | `string` | computed | yes | Decoded Python script; never executed by this data source. |
 | `status` | `string` | computed | — | DRAFT or ACTIVE. |
 | `variables` | `map(object)` | computed | yes | Variable key/type inventory; redacted secrets have null values. |
+| `workspace_id` | `string` | optional | — | Optional AIRS workspace ID sent in x-workspace-id for workspace-scoped tenants. |
 
 ### Attributes.variables
 

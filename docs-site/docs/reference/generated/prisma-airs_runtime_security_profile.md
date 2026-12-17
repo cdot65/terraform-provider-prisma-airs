@@ -18,6 +18,7 @@ Presence flags describe the schema. Lifecycle guides specify validation rules, d
 | `profile_name` | `string` | required | — | Name of the security profile. |
 | `revision` | `number` | computed | — | Highest numeric revision of the managed profile name; changes on policy updates. |
 | `updated_at` | `string` | computed | — | Last update timestamp. |
+| `workspace_id` | `string` | optional, computed | — | AIRS workspace ID (UUID or "workspace_default") scoping this security profile. Required for new resources; existing state without workspace_id remains grandfathered in place. |
 
 ## ai_security_profile
 
