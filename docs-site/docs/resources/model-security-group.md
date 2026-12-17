@@ -1,6 +1,10 @@
 # prisma-airs_supply_chain_security_group
 
-Manages a model security group in Prisma AIRS Model Security API.
+:::warning[Deprecated]
+Use [`prisma-airs_supply_chain_model_security_group`](supply-chain-model-security-group.md) to manage Model Security groups alongside unified Supply Chain Security Groups ([`prisma-airs_supply_chain_group`](supply-chain-group.md)). Migrate existing state in place with a declarative `moved {}` block and zero remote changes.
+:::
+
+Manages a Model Security group in Prisma AIRS Model Security API.
 
 ## Example Usage
 

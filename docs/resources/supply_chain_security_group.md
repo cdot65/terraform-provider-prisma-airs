@@ -5,7 +5,10 @@ subcategory: "AI Supply Chain Security"
 
 # prisma-airs_supply_chain_security_group Resource
 
-Manages a model security group in Prisma AIRS Model Security API.
+**Deprecated**
+Use [`prisma-airs_supply_chain_model_security_group`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/supply-chain-model-security-group/) to manage Model Security groups alongside unified Supply Chain Security Groups ([`prisma-airs_supply_chain_group`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/supply-chain-group/)). Migrate existing state in place with a declarative `moved {}` block and zero remote changes.
+
+Manages a Model Security group in Prisma AIRS Model Security API.
 
 ## Example Usage
 

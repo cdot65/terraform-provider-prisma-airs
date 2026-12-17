@@ -1,0 +1,38 @@
+# prisma-airs_supply_chain_groups schema
+
+Exact data source attributes for the updated provider. See [Provider reference](../index.md) for lifecycle guides and imports.
+
+Lists unified Supply Chain Security Groups (SCSGs) and their rule/source rollup counts.
+
+Presence flags describe the schema. Lifecycle guides specify validation rules, defaults, update behavior, and replacement conditions.
+
+## Attributes
+
+| Attribute | Type | Presence | Sensitive | Description |
+| --- | --- | --- | --- | --- |
+| `items` | `list(object)` | computed | — | Supply chain security groups matching the filter. |
+| `search_query` | `string` | optional | — | Optional search query matching group name or description. |
+| `sort_dir` | `string` | optional | — | Sort direction (asc or desc). |
+| `sort_field` | `string` | optional | — | Sort field (created_at, updated_at, name). |
+| `source_types` | `list(string)` | optional | — | Optional MODEL source-type filters. |
+| `total_count` | `number` | computed | — | Number of returned supply chain security groups. |
+
+### Attributes.items
+
+| Attribute | Type | Presence | Sensitive | Description |
+| --- | --- | --- | --- | --- |
+| `artifact_sg_count` | `number` | computed | — | Number of child artifact security groups. |
+| `created_at` | `string` | computed | — | Creation timestamp. |
+| `description` | `string` | computed | — | Group description. |
+| `enabled_model_rule_count` | `number` | computed | — | Count of enabled MODEL rules. |
+| `enabled_skill_rule_count` | `number` | computed | — | Count of enabled SKILL rules. |
+| `is_tombstone` | `bool` | computed | — | Whether the group is tombstoned. |
+| `model_source_types` | `list(string)` | computed | — | Attached MODEL source types. |
+| `name` | `string` | computed | — | Group name. |
+| `state` | `string` | computed | — | Lifecycle state. |
+| `total_model_rule_count` | `number` | computed | — | Total MODEL rules. |
+| `total_skill_rule_count` | `number` | computed | — | Total SKILL rules. |
+| `tsg_id` | `string` | computed | — | Tenant Service Group ID. |
+| `updated_at` | `string` | computed | — | Last update timestamp. |
+| `uuid` | `string` | computed | — | Supply chain security group UUID. |
+| `version` | `number` | computed | — | Group version. |
