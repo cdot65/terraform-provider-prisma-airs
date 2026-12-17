@@ -1,6 +1,11 @@
-# Inputs: Prefix group names to distinguish this example in your tenant.
 variable "group_prefix" {
   type        = string
-  default     = ""
-  description = "Optional prefix for all group names (useful for testing)"
+  default     = "tf-modelsec-"
+  description = "Optional prefix for all group names (useful for testing)."
+}
+
+variable "manage_model_rule" {
+  type        = bool
+  default     = true
+  description = "Set true to manage a discovered MODEL rule instance on prisma-airs_supply_chain_group.ml_models."
 }

@@ -1,0 +1,11 @@
+# Nonsecret inputs for examples/red-team.
+# Set sensitive inputs via environment:
+#   export TF_VAR_rest_api_key="..."
+
+name_prefix          = "tf-redteam-dev"
+workspace_scope_name = "workspace_default"
+rest_api_endpoint    = "https://app.example.com/v1/chat/completions"
+rest_model           = "gpt-4o-mini"
+
+enable_openai_target  = false
+enable_adapter_target = false

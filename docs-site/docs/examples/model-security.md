@@ -16,7 +16,7 @@ terraform {
   required_providers {
     prisma-airs = {
       source  = "cdot65/prisma-airs"
-      version = "~> 0.10.0"
+      version = "~> 0.14.0"
     }
   }
 }
@@ -25,14 +25,16 @@ terraform {
 provider "prisma-airs" {}
 
 # Model group: Organize models; onboarding and scans are separate operations.
-resource "prisma-airs_supply_chain_security_group" "models" {
+resource "prisma-airs_supply_chain_model_security_group" "models" {
   name        = "terraform-models"
   description = "Models managed through Terraform"
   source_type = "HUGGING_FACE"
 }
 
-# Discovery: Read existing metadata without changing remote configuration.
-data "prisma-airs_supply_chain_security_rules" "catalog" {}
+# Discovery: Read existing MODEL rules without changing remote configuration.
+data "prisma-airs_supply_chain_security_rules" "catalog" {
+  artifact_type = "MODEL"
+}
 
 # Outputs: Expose results for the next configuration or application step.
 output "rule_names" {

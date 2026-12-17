@@ -3,7 +3,7 @@ terraform {
   required_providers {
     prisma-airs = {
       source  = "cdot65/prisma-airs"
-      version = "~> 0.13.0"
+      version = "~> 0.14.0"
     }
   }
 }
@@ -12,6 +12,12 @@ terraform {
 provider "prisma-airs" {}
 
 # Inputs: Use an existing DLP profile without modifying it.
+variable "workspace_scope_name" {
+  type        = string
+  default     = "workspace_default"
+  description = "AIRS workspace SCM IAM scope_name (prisma-airs_workspace.<name>.scope_name or \"workspace_default\")."
+}
+
 variable "profile_name" {
   type    = string
   default = "terraform-directional-security"
@@ -29,6 +35,7 @@ variable "dlp_profile_version" {
 
 # Policy: Configure four independent directions and shared inspection settings.
 resource "prisma-airs_runtime_security_profile" "directional" {
+  workspace_id = var.workspace_scope_name
   profile_name = var.profile_name
   ai_security_profile {
     model_type                          = "default"

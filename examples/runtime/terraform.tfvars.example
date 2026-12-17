@@ -1,0 +1,7 @@
+name_prefix          = "tf-runtime-dev"
+workspace_scope_name = "workspace_default"
+
+# Optional: Populate from data.prisma-airs_runtime_dlp_profiles to bind a DLP profile.
+# dlp_profile_name    = "My Custom DLP Profile"
+# dlp_profile_id      = "11995030"
+# dlp_profile_version = "1"

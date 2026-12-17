@@ -33,6 +33,6 @@ const sidebars: SidebarsConfig = {
     ...productItems(true),
     'reference/error-handling',
   ],
-  developers: ['development/architecture', 'development/documentation', 'development/design-parity', 'development/sdk-upgrade-verification', 'development/directional-profile-verification', 'development/product-refactor-verification', 'development/gateway-verification', 'development/skill-scanning-verification', 'development/workspace-adoption-verification', 'development/adoption-fidelity-verification'],
+  developers: ['development/architecture', 'development/documentation', 'development/design-parity', 'development/v0-14-0-live-verification', 'development/sdk-upgrade-verification', 'development/directional-profile-verification', 'development/product-refactor-verification', 'development/gateway-verification', 'development/skill-scanning-verification', 'development/workspace-adoption-verification', 'development/adoption-fidelity-verification'],
 };
 export default sidebars;

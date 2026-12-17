@@ -1,0 +1,28 @@
+# Nonsecret configuration inputs for examples/complete.
+# Supply sensitive values via TF_VAR_* environment variables or a secret manager:
+#   export PANW_MGMT_CLIENT_ID="..."
+#   export PANW_MGMT_CLIENT_SECRET="..."
+#   export PANW_MGMT_TSG_ID="..."
+#   export TF_VAR_upstream_ai_api_key="..."
+#   export TF_VAR_red_team_target_api_key="..."
+
+name_prefix               = "tf-complete-dev"
+workspace_scope_name      = "tf_complete_dev_ws"
+workspace_admin_principal = "airs-automation@1234567890.iam.panserviceaccount.com"
+workspace_admin_role      = "superuser"
+
+gateway_provider_slug = "open-ai"
+gateway_model         = "gpt-4o-mini"
+mcp_endpoint_url      = "https://mcp.example.com/sse"
+
+red_team_target_endpoint  = "https://app.example.com/v1/chat/completions"
+trusted_skill_fingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+# Optional feature toggles (leave false unless prerequisites exist in your tenant)
+enable_gateway_user_api_key     = false
+enable_gateway_secret_reference = false
+enable_gateway_deployment       = false
+enable_runtime_api_key          = false
+manage_imported_customer_app    = false
+enable_adapter_target           = false
+enable_legacy_skill_scanning    = false
