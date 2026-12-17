@@ -582,5 +582,101 @@ func TestWorkspaceDataSources(t *testing.T) {
 	if lout.TotalCount.ValueInt64() != 1 || len(lout.Items.Elements()) != 1 {
 		t.Fatalf("unexpected plural workspaces result: total=%v items=%d", lout.TotalCount, len(lout.Items.Elements()))
 	}
+
+	// Singular errors: not found, invalid UUID, and ambiguous exact_name.
+	assertNoErrors(t, cfg.Set(ctx, workspaceDataSourceModel{
+		ID:        types.StringValue("not-a-uuid"),
+		ExactName: types.StringNull(),
+	}))
+	rrBadUUID := datasource.ReadResponse{State: tfsdk.State{Schema: sr.Schema}}
+	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: sr.Schema, Raw: cfg.Raw}}, &rrBadUUID)
+	if !rrBadUUID.Diagnostics.HasError() {
+		t.Fatal("expected error for invalid UUID in data.prisma-airs_workspace")
+	}
+
+	assertNoErrors(t, cfg.Set(ctx, workspaceDataSourceModel{
+		ID:        types.StringNull(),
+		ExactName: types.StringValue("Missing Workspace"),
+	}))
+	rrMiss := datasource.ReadResponse{State: tfsdk.State{Schema: sr.Schema}}
+	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: sr.Schema, Raw: cfg.Raw}}, &rrMiss)
+	if !rrMiss.Diagnostics.HasError() {
+		t.Fatal("expected error when exact_name matches no workspace")
+	}
+
+	h.workspaces["11111111-1111-4111-8111-111111111111"] = map[string]any{
+		"id":          "11111111-1111-4111-8111-111111111111",
+		"name":        "Default Workspace",
+		"description": nil,
+		"scope_name":  "ws_default_2",
+		"is_default":  false,
+		"status":      "active",
+		"tsg_id":      "123",
+		"created_at":  "2026-10-03T00:00:00Z",
+		"updated_at":  nil,
+		"created_by":  "system",
+	}
+	assertNoErrors(t, cfg.Set(ctx, workspaceDataSourceModel{
+		ID:        types.StringNull(),
+		ExactName: types.StringValue("Default Workspace"),
+	}))
+	rrDup := datasource.ReadResponse{State: tfsdk.State{Schema: sr.Schema}}
+	ds.Read(ctx, datasource.ReadRequest{Config: tfsdk.Config{Schema: sr.Schema, Raw: cfg.Raw}}, &rrDup)
+	if !rrDup.Diagnostics.HasError() {
+		t.Fatal("expected error when exact_name matches multiple workspaces")
+	}
 	_ = attr.Value(nil)
+}
+
+func TestWorkspaceMissingScopeModifyPlan(t *testing.T) {
+	for _, mode := range []string{"managed", "external"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := context.Background()
+			r, sr, h := newWorkspaceHarness(t, mode == "external")
+			plan := workspacePlanState(t, sr, mode, "Scoped App", types.StringNull())
+			created := resource.CreateResponse{State: tfsdk.State{Schema: sr.Schema}}
+			r.Create(ctx, resource.CreateRequest{Plan: tfsdk.Plan{Schema: sr.Schema, Raw: plan.Raw}}, &created)
+			assertNoErrors(t, created.Diagnostics)
+
+			h.mu.Lock()
+			h.scope = false
+			beforeIAM := h.iamWrites
+			h.mu.Unlock()
+
+			read := resource.ReadResponse{State: created.State}
+			r.Read(ctx, resource.ReadRequest{State: created.State}, &read)
+			assertNoErrors(t, read.Diagnostics)
+
+			mod := resource.ModifyPlanResponse{Plan: tfsdk.Plan{Schema: sr.Schema, Raw: plan.Raw}}
+			r.ModifyPlan(ctx, resource.ModifyPlanRequest{State: read.State, Plan: mod.Plan}, &mod)
+			if mod.Diagnostics.HasError() != (mode == "external") {
+				t.Fatalf("unexpected ModifyPlan error state for %s: %v", mode, mod.Diagnostics)
+			}
+			if (len(mod.RequiresReplace) > 0) != (mode == "managed") {
+				t.Fatalf("unexpected RequiresReplace for %s: %v", mode, mod.RequiresReplace)
+			}
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if h.iamWrites != beforeIAM {
+				t.Fatal("read/plan must never mutate IAM")
+			}
+		})
+	}
+}
+
+func TestWorkspaceMoveStateSkipsOtherResources(t *testing.T) {
+	ctx := context.Background()
+	r := &workspaceResource{}
+	mover := r.MoveState(ctx)[0].StateMover
+	for _, tc := range []resource.MoveStateRequest{
+		{SourceProviderAddress: "registry.terraform.io/cdot65/prisma-airs", SourceTypeName: "prisma-airs_runtime_custom_topic", SourceSchemaVersion: 0},
+		{SourceProviderAddress: "registry.terraform.io/cdot65/prisma-airs", SourceTypeName: "prisma-airs_gateway_workspace", SourceSchemaVersion: 1},
+		{SourceProviderAddress: "registry.terraform.io/other/provider", SourceTypeName: "prisma-airs_gateway_workspace", SourceSchemaVersion: 0},
+	} {
+		var resp resource.MoveStateResponse
+		mover(ctx, tc, &resp)
+		if resp.Diagnostics.HasError() || resp.TargetState.Raw.Type() != nil {
+			t.Fatalf("expected StateMover to skip %+v, got diags=%v state=%v", tc, resp.Diagnostics, resp.TargetState)
+		}
+	}
 }

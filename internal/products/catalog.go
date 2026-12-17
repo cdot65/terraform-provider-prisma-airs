@@ -6,6 +6,7 @@ import (
 
 	"github.com/cdot65/prisma-airs-provider/internal/product"
 	"github.com/cdot65/prisma-airs-provider/internal/products/gateway"
+	"github.com/cdot65/prisma-airs-provider/internal/products/platform"
 	"github.com/cdot65/prisma-airs-provider/internal/products/redteam"
 	"github.com/cdot65/prisma-airs-provider/internal/products/runtime"
 	"github.com/cdot65/prisma-airs-provider/internal/products/supplychain"
@@ -13,6 +14,7 @@ import (
 
 func All() []product.Definition {
 	return []product.Definition{
+		platform.Definition(),
 		runtime.Definition(), redteam.Definition(),
 		gateway.Definition(),
 		supplychain.Definition(),
@@ -20,7 +22,7 @@ func All() []product.Definition {
 }
 
 func Metadata(ctx context.Context) []product.Metadata {
-	metadata := make([]product.Metadata, 0, 4)
+	metadata := make([]product.Metadata, 0, 5)
 	for _, definition := range All() {
 		metadata = append(metadata, definition.Metadata(ctx, "prisma-airs"))
 	}

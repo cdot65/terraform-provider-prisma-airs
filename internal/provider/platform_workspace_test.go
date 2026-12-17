@@ -13,6 +13,7 @@ import (
 	"github.com/cdot65/prisma-airs-provider/internal/provider"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
@@ -52,9 +53,31 @@ func TestPlatformWorkspaceMoveResourceStateProtocol(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to unmarshal moved target state: %v", err)
 		}
-		var attrs map[string]any
-		_ = val
-		_ = attrs
+		var attrs map[string]tftypes.Value
+		if err := val.As(&attrs); err != nil {
+			t.Fatalf("failed to decode moved attributes: %v", err)
+		}
+		checkStr := func(key, want string) {
+			t.Helper()
+			var got string
+			if err := attrs[key].As(&got); err != nil || got != want {
+				t.Errorf("moved %s = %q (err=%v), want %q", key, got, err, want)
+			}
+		}
+		checkStr("id", "67dc591a-9bdf-4460-ac93-ab6e3c1ae250")
+		checkStr("name", "Application")
+		checkStr("description", "prod")
+		checkStr("scope_name", "tf_apps")
+		checkStr("scope_management", "managed")
+		checkStr("scope_ownership_token", "tok123")
+		checkStr("provisioning_stage", "ready")
+		checkStr("status", "active")
+		checkStr("created_at", "2026-10-03T00:00:00Z")
+		checkStr("updated_at", "2026-10-03T00:00:00Z")
+		var owned bool
+		if err := attrs["scope_owned"].As(&owned); err != nil || !owned {
+			t.Errorf("moved scope_owned = %v (err=%v), want true", owned, err)
+		}
 	})
 
 	t.Run("warns when legacy gateway settings were present", func(t *testing.T) {

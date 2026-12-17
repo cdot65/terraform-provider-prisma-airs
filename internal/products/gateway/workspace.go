@@ -57,7 +57,11 @@ func (r *workspaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 		}
 		attrs[k] = attribute
 	}
-	resp.Schema = schema.Schema{Description: "Coordinates Gateway workspace creation and archival with dedicated IAM scope ownership. External scopes receive no writes. Membership and role assignments are separately managed.", Attributes: attrs}
+	resp.Schema = schema.Schema{
+		Description:        "Coordinates Gateway workspace creation and archival with dedicated IAM scope ownership. External scopes receive no writes. Membership and role assignments are separately managed.",
+		DeprecationMessage: "Use prisma-airs_workspace for parent-level AIRS workspace management. Migrate existing state without replacement using a moved {} block from prisma-airs_gateway_workspace to prisma-airs_workspace.",
+		Attributes:         attrs,
+	}
 }
 func (r *workspaceResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {

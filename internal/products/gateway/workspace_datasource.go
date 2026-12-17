@@ -57,7 +57,11 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 	} else {
 		attrs["workspace_id"] = schema.StringAttribute{Required: true, Description: "Workspace UUID to read.", Validators: []validator.String{stringvalidator.LengthAtLeast(1)}}
 	}
-	resp.Schema = schema.Schema{Description: description, Attributes: attrs}
+	deprecation := "Use data.prisma-airs_workspace to read workspaces from the parent AIRS Workspace Service."
+	if d.list {
+		deprecation = "Use data.prisma-airs_workspaces to list workspaces from the parent AIRS Workspace Service."
+	}
+	resp.Schema = schema.Schema{Description: description, DeprecationMessage: deprecation, Attributes: attrs}
 }
 func (d *workspaceDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	if req.ProviderData == nil {
