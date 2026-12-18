@@ -9,7 +9,7 @@ Manage your first Prisma AIRS security profile with Terraform. This walkthrough 
 
 You need Terraform 1.0 or later (1.8+ for declarative `moved {}` state upgrades, 1.11+ for write-only inputs), an AIRS tenant with Runtime Security management access, and an OAuth service account with permission to manage profiles. Platform/Workspaces, AI Gateway, Supply Chain Security, and Red Team resources require their own service entitlements.
 
-:::info[Current release]
+:::info[Updated provider]
 
 These guides describe provider v0.14.1, built on Go SDK v0.10.0. All newly created Runtime Security and Red Teaming resources require `workspace_id` (passing the workspace's SCM IAM `scope_name`, such as `"workspace_default"` or `prisma-airs_workspace.<name>.scope_name`). Follow [installation](installation.md) and review [migration](../guides/migration.md) before upgrading existing state.
 
