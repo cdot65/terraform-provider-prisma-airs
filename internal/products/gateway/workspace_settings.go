@@ -78,8 +78,8 @@ func workspaceInput(v attr.Value) (any, error) {
 func workspaceReadSettings(ctx context.Context, m types.Object, remote document, applied bool) (types.Object, error) {
 	values := m.Attributes()
 	for _, key := range []string{"description", "icon", "defaults", "rate_limits", "usage_limits"} {
-		prior := values[key]
-		if prior.IsNull() {
+		prior, ok := values[key]
+		if !ok || prior.IsNull() {
 			continue
 		} // settings never configured remain unmanaged
 		value := remote[key]
@@ -149,8 +149,13 @@ func workspaceSettingsChanges(m, old types.Object) (document, gw.WorkspaceClearS
 	if err != nil {
 		return nil, clear, err
 	}
+	wantedAttrs, prevAttrs := m.Attributes(), old.Attributes()
 	for _, key := range []string{"name", "description", "icon", "defaults", "usage_limits", "rate_limits"} {
-		wanted, previous := m.Attributes()[key], old.Attributes()[key]
+		wanted, okW := wantedAttrs[key]
+		previous, okP := prevAttrs[key]
+		if !okW || !okP {
+			continue
+		}
 		if wanted.Equal(previous) {
 			delete(body, key)
 			continue

@@ -72,7 +72,7 @@ resource "prisma-airs_workspace" "applications" {
 }
 ```
 
-If the moved `prisma-airs_gateway_workspace` state contained Gateway-only settings (`icon`, `defaults`, `rate_limits`, or `usage_limits`), Terraform emits a warning noting those settings are no longer managed and leaves their existing remote values untouched.
+If the moved `prisma-airs_gateway_workspace` state contained Gateway-only settings (`icon`, `defaults`, `rate_limits`, or `usage_limits`), Terraform emits a warning noting those settings are not managed by `prisma-airs_workspace` and leaves their existing remote values untouched. Pair `prisma-airs_workspace` with [`prisma-airs_gateway_workspace_settings`](gateway-workspace-settings.md) (and run `terraform import prisma-airs_gateway_workspace_settings.<name> '<workspace-uuid>'`) to continue managing Gateway-only defaults, icon, and workspace limits.
 
 ## Import and recovery
 

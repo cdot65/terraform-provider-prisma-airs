@@ -1,5 +1,11 @@
 # Release Notes
 
+## v0.14.1 — Gateway workspace settings companion resource (2026-12-17)
+
+- **Add `prisma-airs_gateway_workspace_settings`:** Manages AI Gateway-only workspace settings (`defaults.metadata`, `defaults.config_id`, `icon`, workspace-level `rate_limits`, and `usage_limits`) and exports Gateway's `slug` for any parent workspace created by `prisma-airs_workspace` (`workspace_id = prisma-airs_workspace.<name>.id`). Destroying `prisma-airs_gateway_workspace_settings` clears only its managed settings without archiving the workspace or modifying IAM scopes. Closes `#95`.
+- **Clearer `moved {}` migration guidance:** When moving state from deprecated `prisma-airs_gateway_workspace` to `prisma-airs_workspace` with Gateway-only settings present, the migration warning now points directly to `prisma-airs_gateway_workspace_settings` with the exact `terraform import` command.
+- **Automated deprecation schema-parity guard:** Add `TestDeprecatedTypesHaveReplacementSchemaParity` in CI so no resource or data source can be marked deprecated unless 100% of its configurable and exported attributes are accounted for across non-deprecated replacements or companion resources.
+
 ## v0.14.0 — Parent workspaces, workspace scoping, and Supply Chain GA (2026-12-17)
 
 - **Go SDK v0.10.0 & zero-breakage state upgrade:** Adopt published `prisma-airs-go v0.10.0` (including Windows-safe `resource_prn.go`), enable `WithoutResponseDefaults: true` across all SDK clients for drift-accurate decoding, and adopt `aisec.ClassifyOutcome` (`IsRejected` / `OutcomeUnknown`) across create and delete verification. Locked v0.13.0 `UpgradeResourceState` fixtures confirm existing state loads cleanly.

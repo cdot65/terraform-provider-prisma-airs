@@ -8,9 +8,9 @@ Every configuration in the provider repository's [`examples/`](https://github.co
 
 | Directory | Domain | Purpose |
 | --- | --- | --- |
-| `examples/complete/` | All 5 domains | Configures all **32 active resources** (plus representative discovery data sources) in one modular root |
+| `examples/complete/` | All 5 domains | Configures all **33 active resources** (plus representative discovery data sources) in one modular root |
 | `examples/platform/` | Platform & Workspaces | Managed and external `prisma-airs_workspace`, `prisma-airs_iam_access_policy` (scope and explicit PRN), and `moved {}` migration |
-| `examples/gateway/` | AI Gateway | Egress allowlist, tagged custom-slug integration, workspace binding, custom-slug provider, workspace and org guardrails, routing config, usage/rate limits, service API key, and optional MCP chain |
+| `examples/gateway/` | AI Gateway | Workspace settings (`defaults.metadata`, `icon`), egress allowlist, tagged custom-slug integration, workspace binding, custom-slug provider, workspace and org guardrails, routing config, usage/rate limits, service API key, and optional MCP chain |
 | `examples/runtime/` | AI Runtime Security | Workspace-scoped (`scope_name`) custom topics, directional (`per_content_type`) and classic DLP-bound security profiles, optional Runtime API key, and DLP/deployment profile discovery |
 | `examples/red-team/` | AI Red Teaming | Workspace-scoped (`scope_name`) custom prompt sets, native REST and optional OpenAI targets, draft Python adapter (`adapter.py`), optional adapter-backed target, and adapter discovery |
 | `examples/agent-security/` | AI Supply Chain (Agents & Skills) | Unified `prisma-airs_supply_chain_group` (`skill_security_group {}`), HCL-native `data.prisma-airs_supply_chain_group_rule_instances`, `prisma-airs_supply_chain_group_rule`, `prisma-airs_supply_chain_artifact_override`, and SKILL telemetry discovery |

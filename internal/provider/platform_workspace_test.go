@@ -97,7 +97,7 @@ func TestPlatformWorkspaceMoveResourceStateProtocol(t *testing.T) {
 			if d.Severity == tfprotov6.DiagnosticSeverityError {
 				t.Fatalf("unexpected MoveResourceState error: %s: %s", d.Summary, d.Detail)
 			}
-			if d.Severity == tfprotov6.DiagnosticSeverityWarning && strings.Contains(d.Detail, "icon") && strings.Contains(d.Detail, "defaults") && strings.Contains(d.Detail, "rate_limits") {
+			if d.Severity == tfprotov6.DiagnosticSeverityWarning && strings.Contains(d.Detail, "icon") && strings.Contains(d.Detail, "defaults") && strings.Contains(d.Detail, "rate_limits") && strings.Contains(d.Detail, "prisma-airs_gateway_workspace_settings") {
 				warned = true
 			}
 		}

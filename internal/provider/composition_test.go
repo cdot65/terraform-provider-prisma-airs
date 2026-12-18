@@ -133,7 +133,7 @@ func TestProductCatalogMatchesProtocolSchema(t *testing.T) {
 			sources[entry.Name] = true
 		}
 	}
-	if len(wantLabels) != 0 || len(resources) != 34 || len(sources) != 39 || len(response.ResourceSchemas) != len(resources) || len(response.DataSourceSchemas) != len(sources) {
+	if len(wantLabels) != 0 || len(resources) != 35 || len(sources) != 39 || len(response.ResourceSchemas) != len(resources) || len(response.DataSourceSchemas) != len(sources) {
 		t.Fatalf("catalog has missing or unclassified types: wantLabels=%v resources=%d sources=%d", wantLabels, len(resources), len(sources))
 	}
 	if !response.ResourceSchemas["prisma-airs_supply_chain_security_group"].Block.Deprecated {
@@ -555,5 +555,139 @@ func TestParentIAMEndpointPrecedenceAndConflict(t *testing.T) {
 	invokeGatewayWorkspaceImport(configuredTop)
 	if iamHits != 2 {
 		t.Fatalf("expected top-level iam_endpoint to hit IAM mock, got %d total hits", iamHits)
+	}
+}
+
+// TestDeprecatedTypesHaveReplacementSchemaParity prevents deprecating any resource
+// while silently dropping configurable or exported attributes without a non-deprecated
+// replacement or companion resource.
+func TestDeprecatedTypesHaveReplacementSchemaParity(t *testing.T) {
+	ctx := context.Background()
+	server := providerserver.NewProtocol6(New("test")())()
+	resp, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Each deprecated resource maps to the non-deprecated replacement + companion resources
+	// that together cover 100% of its configurable and exported attributes, plus any explicit
+	// renamed attribute mapping.
+	resourceReplacements := map[string]struct {
+		targets []string
+		renames map[string]string
+	}{
+		"prisma-airs_gateway_workspace": {
+			targets: []string{"prisma-airs_workspace", "prisma-airs_gateway_workspace_settings"},
+			renames: map[string]string{"last_updated_at": "updated_at"},
+		},
+		"prisma-airs_supply_chain_security_group": {
+			targets: []string{"prisma-airs_supply_chain_model_security_group"},
+		},
+	}
+
+	for name, rSchema := range resp.ResourceSchemas {
+		if !rSchema.Block.Deprecated {
+			continue
+		}
+		spec, ok := resourceReplacements[name]
+		if !ok {
+			t.Fatalf("deprecated resource %q has no registered replacement parity check in TestDeprecatedTypesHaveReplacementSchemaParity", name)
+		}
+		covered := map[string]bool{}
+		for _, target := range spec.targets {
+			targetSchema, exists := resp.ResourceSchemas[target]
+			if !exists {
+				t.Fatalf("replacement %q for deprecated resource %q does not exist", target, name)
+			}
+			if targetSchema.Block.Deprecated {
+				t.Fatalf("replacement %q for deprecated resource %q is itself deprecated", target, name)
+			}
+			for _, a := range targetSchema.Block.Attributes {
+				covered[a.Name] = true
+			}
+		}
+		for _, attr := range rSchema.Block.Attributes {
+			if covered[attr.Name] {
+				continue
+			}
+			if renamed, hasRename := spec.renames[attr.Name]; hasRename && covered[renamed] {
+				continue
+			}
+			t.Errorf("deprecated resource %q attribute %q (required=%v optional=%v computed=%v) has no non-deprecated replacement across %v",
+				name, attr.Name, attr.Required, attr.Optional, attr.Computed, spec.targets)
+		}
+	}
+
+	// Verify deprecated data sources also account for every input and output attribute.
+	dataSourceReplacements := map[string]struct {
+		dataSources []string
+		resources   []string
+		renames     map[string]string
+		superseded  map[string]string
+	}{
+		"prisma-airs_gateway_workspace": {
+			dataSources: []string{"prisma-airs_workspace"},
+			resources:   []string{"prisma-airs_gateway_workspace_settings"},
+			renames: map[string]string{
+				"workspace_id":    "id",
+				"last_updated_at": "updated_at",
+			},
+		},
+		"prisma-airs_gateway_workspaces": {
+			dataSources: []string{"prisma-airs_workspaces"},
+			superseded: map[string]string{
+				"status":   "AIRS Workspace Service records are non-archivable; filter by name or exact_name instead",
+				"has_more": "Replaced by explicit limit/offset pagination and total_count on data.prisma-airs_workspaces",
+				"complete": "Replaced by explicit limit/offset pagination and total_count on data.prisma-airs_workspaces",
+			},
+		},
+	}
+
+	for name, dsSchema := range resp.DataSourceSchemas {
+		if !dsSchema.Block.Deprecated {
+			continue
+		}
+		spec, ok := dataSourceReplacements[name]
+		if !ok {
+			t.Fatalf("deprecated data source %q has no registered replacement parity check in TestDeprecatedTypesHaveReplacementSchemaParity", name)
+		}
+		covered := map[string]bool{}
+		for _, target := range spec.dataSources {
+			targetSchema, exists := resp.DataSourceSchemas[target]
+			if !exists {
+				t.Fatalf("replacement data source %q for deprecated data source %q does not exist", target, name)
+			}
+			if targetSchema.Block.Deprecated {
+				t.Fatalf("replacement data source %q for deprecated data source %q is itself deprecated", target, name)
+			}
+			for _, a := range targetSchema.Block.Attributes {
+				covered[a.Name] = true
+			}
+		}
+		for _, target := range spec.resources {
+			targetSchema, exists := resp.ResourceSchemas[target]
+			if !exists {
+				t.Fatalf("companion resource %q for deprecated data source %q does not exist", target, name)
+			}
+			if targetSchema.Block.Deprecated {
+				t.Fatalf("companion resource %q for deprecated data source %q is itself deprecated", target, name)
+			}
+			for _, a := range targetSchema.Block.Attributes {
+				covered[a.Name] = true
+			}
+		}
+		for _, attr := range dsSchema.Block.Attributes {
+			if covered[attr.Name] {
+				continue
+			}
+			if renamed, hasRename := spec.renames[attr.Name]; hasRename && covered[renamed] {
+				continue
+			}
+			if _, ok := spec.superseded[attr.Name]; ok {
+				continue
+			}
+			t.Errorf("deprecated data source %q attribute %q has no non-deprecated replacement across data sources %v / resources %v",
+				name, attr.Name, spec.dataSources, spec.resources)
+		}
 	}
 }

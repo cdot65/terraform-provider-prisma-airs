@@ -153,7 +153,7 @@ func (r *workspaceResource) MoveState(_ context.Context) []resource.StateMover {
 				if len(dropped) > 0 {
 					resp.Diagnostics.AddWarning(
 						"Legacy Gateway workspace settings are not managed by prisma-airs_workspace",
-						fmt.Sprintf("Moved state from prisma-airs_gateway_workspace contained Gateway-only settings (%s). prisma-airs_workspace manages the parent AIRS Workspace Service record and does not read, update, or clear those Gateway settings remotely; their existing remote values remain untouched.", strings.Join(dropped, ", ")),
+						fmt.Sprintf("Moved state from prisma-airs_gateway_workspace contained Gateway-only settings (%s). prisma-airs_workspace manages the parent AIRS Workspace Service record and does not read, update, or clear those Gateway settings remotely; their existing remote values remain untouched. Manage them with prisma-airs_gateway_workspace_settings (import with: terraform import prisma-airs_gateway_workspace_settings.<name> %s).", strings.Join(dropped, ", "), src.ID.ValueString()),
 					)
 				}
 			},

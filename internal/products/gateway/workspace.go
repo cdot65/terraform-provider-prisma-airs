@@ -59,7 +59,7 @@ func (r *workspaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	}
 	resp.Schema = schema.Schema{
 		Description:        "Coordinates Gateway workspace creation and archival with dedicated IAM scope ownership. External scopes receive no writes. Membership and role assignments are separately managed.",
-		DeprecationMessage: "Use prisma-airs_workspace for parent-level AIRS workspace management. Migrate existing state without replacement using a moved {} block from prisma-airs_gateway_workspace to prisma-airs_workspace.",
+		DeprecationMessage: "Use prisma-airs_workspace for parent-level AIRS workspace management, and pair it with prisma-airs_gateway_workspace_settings if you manage Gateway-only defaults, icon, rate_limits, or usage_limits. Migrate existing workspace state without replacement using a moved {} block from prisma-airs_gateway_workspace to prisma-airs_workspace.",
 		Attributes:         attrs,
 	}
 }
@@ -110,9 +110,10 @@ func workspacePayload(m types.Object, create bool) (document, error) {
 	if create {
 		keys = append(keys, "scope_name")
 	}
+	attrs := m.Attributes()
 	for _, k := range keys {
-		v := m.Attributes()[k]
-		if v.IsNull() {
+		v, ok := attrs[k]
+		if !ok || v.IsNull() || v.IsUnknown() {
 			continue
 		}
 		x, e := workspaceInput(v)

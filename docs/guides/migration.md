@@ -14,7 +14,7 @@ Back up state in protected storage before upgrading (`terraform state pull > pro
 
 | Area | Existing v0.13.0 state | New v0.14.0 configurations | Migration path |
 | --- | --- | --- | --- |
-| Workspaces | `prisma-airs_gateway_workspace` continues working (deprecated) | Use `prisma-airs_workspace` | Declarative `moved {}` block (Terraform 1.8+) |
+| Workspaces | `prisma-airs_gateway_workspace` continues working (deprecated) | Use `prisma-airs_workspace` (+ `prisma-airs_gateway_workspace_settings` for Gateway `defaults`, `icon`, and workspace limits) | Declarative `moved {}` block (Terraform 1.8+) + optional `terraform import` of settings |
 | IAM endpoint | `gateway.iam_endpoint` continues working (deprecated) | Use top-level `iam_endpoint` | Move attribute out of `gateway {}` block |
 | Runtime & Red Team `workspace_id` | Grandfathered when omitted; no forced replacement | Required on all newly created resources | Adopt `workspace_id` in place without replacement |
 | Model Security groups | `prisma-airs_supply_chain_security_group` continues working (deprecated) | Use `prisma-airs_supply_chain_model_security_group` or unified `prisma-airs_supply_chain_group` | Declarative `moved {}` block (zero diff) |
@@ -45,7 +45,7 @@ resource "prisma-airs_iam_access_policy" "applications_admin" {
 ```
 
 **Gateway-only workspace settings and destroy behavior**
-If the moved `prisma-airs_gateway_workspace` state had Gateway-only settings (`icon`, `defaults`, `rate_limits`, or `usage_limits`), Terraform emits a warning during state move noting those settings are no longer managed and leaves their existing remote values untouched. Because the AIRS Workspace Service does not support workspace deletion (`HTTP 405`), destroying `prisma-airs_workspace` cleans up any Terraform-owned dedicated IAM scope, removes Terraform state, and logs a warning with the retained remote workspace UUID.
+If the moved `prisma-airs_gateway_workspace` state had Gateway-only settings (`icon`, `defaults`, `rate_limits`, or `usage_limits`), Terraform emits a warning during state move noting those settings are not managed by `prisma-airs_workspace` and leaves their existing remote values untouched. Add a [`prisma-airs_gateway_workspace_settings`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/gateway-workspace-settings/) resource bound to `workspace_id = prisma-airs_workspace.<name>.id` and adopt the existing remote values via `terraform import prisma-airs_gateway_workspace_settings.<name> '<workspace-uuid>'`. Because the AIRS Workspace Service does not support workspace deletion (`HTTP 405`), destroying `prisma-airs_workspace` cleans up any Terraform-owned dedicated IAM scope, removes Terraform state, and logs a warning with the retained remote workspace UUID.
 
 ### 2. Move Model Security groups to `prisma-airs_supply_chain_model_security_group`
 

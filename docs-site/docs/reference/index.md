@@ -58,6 +58,7 @@ See [provider configuration](provider-configuration.md), [environment variables]
 | `prisma-airs_gateway_integration_workspace_binding` | Resource | [Lifecycle](../resources/gateway-integration-workspace-binding.md) | [Attributes](generated/prisma-airs_gateway_integration_workspace_binding.md) |
 | `prisma-airs_gateway_mcp_integration_workspace_binding` | Resource | [Lifecycle](../resources/gateway-mcp-integration-workspace-binding.md) | [Attributes](generated/prisma-airs_gateway_mcp_integration_workspace_binding.md) |
 | `prisma-airs_gateway_workspace` | Resource | [Lifecycle](../resources/gateway-workspace.md) | [Attributes](generated/prisma-airs_gateway_workspace.md) |
+| `prisma-airs_gateway_workspace_settings` | Resource | [Lifecycle](../resources/gateway-workspace-settings.md) | [Attributes](generated/prisma-airs_gateway_workspace_settings.md) |
 | `prisma-airs_gateway_egress_allowlist` | Resource | [Lifecycle](../resources/gateway-egress-allowlist.md) | [Attributes](generated/prisma-airs_gateway_egress_allowlist.md) |
 | `prisma-airs_gateway_configs` | Data source | [Lifecycle](../data-sources/gateway-configs.md) | [Attributes](generated/prisma-airs_gateway_configs.md) |
 | `prisma-airs_gateway_guardrails` | Data source | [Lifecycle](../data-sources/gateway-guardrails.md) | [Attributes](generated/prisma-airs_gateway_guardrails.md) |
