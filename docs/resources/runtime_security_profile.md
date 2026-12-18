@@ -14,6 +14,7 @@ Some existing profiles return `action = ""` on `toxic-content` with explicit `to
 ```hcl
 # Adoption: Preserve this observed representation without assigning new semantics.
 resource "prisma-airs_runtime_security_profile" "imported_categories" {
+  workspace_id = "workspace_default"
   profile_name = "existing-profile-name"
 
   ai_security_profile {
@@ -45,6 +46,7 @@ Match every category in your existing profile before planning; this excerpt show
 ```hcl
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "basic" {
+  workspace_id = "workspace_default"
   profile_name = "basic-protection"
 
   ai_security_profile {
@@ -63,6 +65,7 @@ resource "prisma-airs_runtime_security_profile" "basic" {
 ```hcl
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "full" {
+  workspace_id = "workspace_default"
   profile_name = "full-protection"
 
   ai_security_profile {
@@ -140,6 +143,7 @@ resource "prisma-airs_runtime_security_profile" "full" {
 ```hcl
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "toxic" {
+  workspace_id = "workspace_default"
   profile_name = "toxic-compound"
 
   ai_security_profile {
@@ -163,6 +167,7 @@ resource "prisma-airs_runtime_security_profile" "toxic" {
 ```hcl
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "topics" {
+  workspace_id = "workspace_default"
   profile_name = "topic-detection"
 
   ai_security_profile {
@@ -216,6 +221,7 @@ The provider retains a lossless policy snapshot in Terraform private state. This
 ### Top-Level
 
 - `profile_name` - (Required) Name of the security profile.
+- `workspace_id` - (Optional; required on create) Workspace SCM IAM `scope_name` (such as `"workspace_default"` or `prisma-airs_workspace.<name>.scope_name`). Existing unscoped v0.13.0 state is grandfathered without replacement.
 
 ### `ai_security_profile` Block
 
@@ -312,9 +318,10 @@ Contains `data_leak_detection` and `database_security` sub-blocks.
 
 ## Import
 
-Security profiles can be imported by name:
+Security profiles can be imported by scoped `<scope-name>/<profile-name>` or by bare profile name (defaulting to `workspace_default`):
 
 ```bash
+terraform import prisma-airs_runtime_security_profile.example "workspace_default/profile-name"
 terraform import prisma-airs_runtime_security_profile.example "profile-name"
 ```
 

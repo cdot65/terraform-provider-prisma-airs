@@ -1,6 +1,10 @@
 # Gateway workspace and routing
 
-Create a dedicated IAM scope, a Gateway workspace, and a child routing config with provider v0.10.0. This focused project demonstrates the ownership graph. It configures routing; it does not issue an application key or send inference traffic.
+:::warning[Deprecated resource]
+`prisma-airs_gateway_workspace` and `data.prisma-airs_gateway_workspace` are deprecated as of v0.14.0. For new configurations, use [`prisma-airs_workspace`](../resources/workspace.md) paired with [`prisma-airs_gateway_workspace_settings`](../resources/gateway-workspace-settings.md) (see [Workspaces & Supply Chain](workspaces-and-supply-chain.md) and the [migration guide](../guides/migration.md)).
+:::
+
+Create a dedicated IAM scope, a Gateway workspace, and a child routing config with legacy `prisma-airs_gateway_workspace`. This focused project demonstrates the legacy ownership graph. It configures routing; it does not issue an application key or send inference traffic.
 
 ## Before you start
 

@@ -1,8 +1,8 @@
 # Repository configurations
 
-## Provider-checkout example roots (v0.14.0)
+## Provider-checkout example roots (v0.14.1)
 
-Every configuration in the provider repository's [`examples/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples) directory is formatted with `terraform fmt` and validated against the provider `v0.14.0` schema.
+Every configuration in the provider repository's [`examples/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples) directory is formatted with `terraform fmt` and validated against the provider `v0.14.1` schema.
 
 ### Complete reference and domain-focused roots
 

@@ -26,9 +26,12 @@ The provider retains a lossless policy snapshot in Terraform private state. This
 
 ## Creating a Profile
 
+Pass the target workspace's SCM IAM `scope_name` (such as `"workspace_default"` or `prisma-airs_workspace.<name>.scope_name`) in `workspace_id`:
+
 ```hcl
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "production" {
+  workspace_id = "workspace_default"
   profile_name = "production-ai-security"
 
   ai_security_profile {
@@ -75,8 +78,9 @@ Create custom detection topics and reference them in profiles:
 ```hcl
 # Topic: Describe the content that a security profile should recognize.
 resource "prisma-airs_runtime_custom_topic" "financial" {
-  topic_name  = "financial-data"
-  description = "Detects discussions about internal financial data"
+  workspace_id = "workspace_default"
+  topic_name   = "financial-data"
+  description  = "Detects discussions about internal financial data"
 
   examples = [
     "What are next quarter's revenue targets?",
@@ -86,6 +90,7 @@ resource "prisma-airs_runtime_custom_topic" "financial" {
 
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "with_topics" {
+  workspace_id = "workspace_default"
   profile_name = "finance-team-profile"
 
   ai_security_profile {
@@ -128,6 +133,7 @@ data "prisma-airs_runtime_deployment_profiles" "all" {
 
 # Scanning access: Issue a key using an authorized deployment profile.
 resource "prisma-airs_runtime_api_key" "scanner" {
+  workspace_id           = "workspace_default"
   api_key_name           = "production-scanner-key"
   auth_code              = data.prisma-airs_runtime_deployment_profiles.all.items[0].auth_code
   rotation_time_interval = 90
@@ -163,6 +169,7 @@ Control URL filtering and malicious code detection:
 ```hcl
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "app_secured" {
+  workspace_id = "workspace_default"
   profile_name = "app-protection-enabled"
 
   ai_security_profile {
@@ -207,6 +214,7 @@ Control which database operations AI models can perform:
 ```hcl
 # Policy: Configure inspection; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "db_protected" {
+  workspace_id = "workspace_default"
   profile_name = "database-security-enabled"
 
   ai_security_profile {

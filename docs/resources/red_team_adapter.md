@@ -12,8 +12,9 @@ Own a Python adapter script and its complete variable inventory. An adapter tran
 ```hcl
 # Adapter: Save configuration without running the script.
 resource "prisma-airs_red_team_adapter" "application" {
-  name   = "terraform-application"
-  script = var.adapter_script
+  workspace_id = "workspace_default"
+  name         = "terraform-application"
+  script       = var.adapter_script
 
   variables = {
     endpoint = {
@@ -41,6 +42,7 @@ Imported secrets have `value = null`. Keep the key and its `SECRET` type: null r
 ## Import an existing adapter
 
 ```bash
+terraform import prisma-airs_red_team_adapter.application 'workspace_default/<adapter-uuid>'
 terraform import prisma-airs_red_team_adapter.application '<adapter-uuid>'
 ```
 

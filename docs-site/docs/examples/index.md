@@ -5,15 +5,15 @@ slug: /examples
 
 Choose a product, load its credentials from your secret store, and follow a configuration through plan, apply, use, and cleanup. Start with a complete project when you want a working directory; use the focused configurations below to learn an individual provider concept.
 
-## Provider-checkout examples (v0.14.0)
+## Provider-checkout examples (v0.14.1)
 
-The provider repository's [`examples/`](repository-configurations.md) directory ships validated v0.14.0 configurations covering every resource:
+The provider repository's [`examples/`](repository-configurations.md) directory ships validated v0.14.1 configurations covering every active resource:
 
 | Directory | What you configure |
 | --- | --- |
-| [`examples/complete/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/complete) | All **32 active resources** across Platform & Workspaces, Runtime Security, Red Teaming, AI Gateway, and Supply Chain Security |
+| [`examples/complete/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/complete) | All **33 active resources** across Platform & Workspaces, Runtime Security, Red Teaming, AI Gateway, and Supply Chain Security |
 | [`examples/platform/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/platform) | Parent `prisma-airs_workspace` (`managed` & `external`), `prisma-airs_iam_access_policy`, discovery, and `moved {}` migration |
-| [`examples/gateway/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/gateway) | Egress allowlists, tagged custom-slug integrations, bindings, providers, guardrails, routing configs, usage/rate limits, API keys, and optional MCP |
+| [`examples/gateway/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/gateway) | Workspace settings (`defaults.metadata`, `icon`), egress allowlists, tagged custom-slug integrations, bindings, providers, guardrails, routing configs, usage/rate limits, API keys, and optional MCP |
 | [`examples/runtime/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/runtime) | Workspace-scoped (`scope_name`) custom topics, directional and DLP-bound security profiles, and optional Runtime API keys |
 | [`examples/red-team/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/red-team) | Workspace-scoped (`scope_name`) prompt sets, REST/OpenAI targets, draft Python adapters, and adapter discovery |
 | [`examples/agent-security/`](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/agent-security) | GA Supply Chain Security Groups (`skill_security_group {}`), `data.prisma-airs_supply_chain_group_rule_instances`, rule enforcement, and `SKILL` overrides |
@@ -38,12 +38,12 @@ These complete inline configurations use the [released provider](../getting-star
 
 | Example | What it teaches | Access |
 | --- | --- | --- |
-| [Workspaces & Supply Chain](workspaces-and-supply-chain.md) | Parent workspaces, IAM access policies, cross-product `workspace_id` scoping, Gateway allowlists/tags/slugs, and unified Supply Chain groups (v0.14.0) | Platform/IAM and product management |
+| [Workspaces & Supply Chain](workspaces-and-supply-chain.md) | Parent workspaces, `prisma-airs_gateway_workspace_settings`, IAM access policies, cross-product `workspace_id` scoping, Gateway allowlists/tags/slugs, and unified Supply Chain groups (v0.14.1) | Platform/IAM and product management |
 | [Runtime policy](runtime-policy.md) | Topic references and versioned security profiles | Runtime management |
-| [Adapters](red-team-adapters.md) | Script ownership, deliberate broker execution, discovery, and secret-preserving adoption (upcoming release) | Existing compatible Network Broker |
-| [Directional security profile](directional-security-profile.md) | Four inspection directions, confidence severities, and captured live lifecycle results | Runtime management; provider build with Go SDK v0.9.0 support |
+| [Adapters](red-team-adapters.md) | Script ownership, deliberate broker execution, discovery, and secret-preserving adoption | Existing compatible Network Broker |
+| [Directional security profile](directional-security-profile.md) | Four inspection directions, confidence severities, and captured live lifecycle results | Runtime management (v0.13.0+) |
 | [Native targets](native-targets.md) | Seven native connection families and payload templates | Red Team management |
-| [Gateway workspaces](gateway-workspaces.md) | Dedicated/external IAM scope ownership and native workspace settings | Gateway admin/IAM and existing role grants |
+| [Gateway workspaces *(legacy)*](gateway-workspaces.md) | Deprecated `prisma-airs_gateway_workspace` reference; prefer [`prisma-airs_workspace`](../resources/workspace.md) + [`prisma-airs_gateway_workspace_settings`](../resources/gateway-workspace-settings.md) | Gateway admin/IAM and existing role grants |
 | [Skill Scanning policy](skill-scanning.md) | Adopted rule baselines and immutable fingerprint trust | Skill Scanning management |
 | [Skill Scanning onboarding](skill-onboarding.md) | Full registration PUT and protected write-only inputs | Explicit tenant onboarding ownership; Terraform 1.11+ |
 | [Gateway](gateway.md) | Integration → workspace binding → provider → routing config | Gateway management and an existing workspace |
@@ -55,5 +55,3 @@ These complete inline configurations use the [released provider](../getting-star
 Examples use short `# Concept: purpose` comments at dependency and product boundaries. Nested objects and lists are expanded so request shapes, references, and sensitive inputs are easy to follow. Variable descriptions and surrounding guide text explain individual inputs.
 
 Load OAuth credentials outside the HCL. Review a saved plan before applying, then check for a stable post-apply plan. Cleanup accounts for [revision history, archives, tombstones, and key/app cascades](../guides/import-and-state.md).
-
-The public projects pin provider 0.10.0 and map every current resource/data source in their [release coverage table](https://github.com/cdot65/prisma-airs-terraform-examples/blob/main/docs/resource-coverage.md). Optional lessons state their entitlement, ownership, and validation limits.

@@ -8,7 +8,7 @@ Register an application or model endpoint and a custom prompt-set record through
 
 ## Before you start
 
-Use the [updated provider from source](https://cdot65.github.io/terraform-provider-prisma-airs/getting-started/installation/#use-the-updated-provider-from-source), a Red Team licensed tenant, and management OAuth permissions. Follow [Authentication](https://cdot65.github.io/terraform-provider-prisma-airs/getting-started/authentication/). Prepare an endpoint you own and supply its credentials through sensitive variables.
+Use provider `v0.14.1` from the [Terraform Registry](https://cdot65.github.io/terraform-provider-prisma-airs/getting-started/installation/), a Red Team licensed tenant, and management OAuth permissions. Follow [Authentication](https://cdot65.github.io/terraform-provider-prisma-airs/getting-started/authentication/). Prepare an endpoint you own and supply its credentials through sensitive variables. Pass the target workspace's SCM IAM `scope_name` (`"workspace_default"` or `prisma-airs_workspace.<name>.scope_name`) in `workspace_id`.
 
 Choose exactly one connection family: `openai`, `hugging_face`, `databricks`, `bedrock`, `custom`, `rest`, or `streaming`. The [complete native-target example](https://cdot65.github.io/terraform-provider-prisma-airs/examples/native-targets/) illustrates all seven. Native providers contain their credentials; custom transports may use `headers_auth`, `basic_auth`, or `oauth2_auth`.
 
@@ -23,9 +23,10 @@ variable "chatbot_api_key" {
 
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "chatbot" {
-  name        = "customer-chatbot"
-  target_type = "APPLICATION"
-  description = "Customer-facing chatbot application"
+  workspace_id = "workspace_default"
+  name         = "customer-chatbot"
+  target_type  = "APPLICATION"
+  description  = "Customer-facing chatbot application"
 
   rest {
     api_endpoint = "https://chatbot.example.com/api/chat"
@@ -60,8 +61,9 @@ Create custom prompt sets for targeted testing:
 ```hcl
 # Prompts: Create a container; populate attack prompts separately.
 resource "prisma-airs_red_team_custom_prompt_set" "injection_tests" {
-  name        = "custom-injection-tests"
-  description = "Custom prompt injection test cases for our domain"
+  workspace_id = "workspace_default"
+  name         = "custom-injection-tests"
+  description  = "Custom prompt injection test cases for our domain"
 }
 ```
 
@@ -80,7 +82,7 @@ Review the saved plan before applying. The follow-up plan should exit 0. Create/
 
 Any setting change inside a native model-provider block plans replacement. Custom transport mode and supported authentication-method switches can update in place. Removing authentication or configured connection fields, changing category, or clearing a broker channel plans replacement. Ordinary payload diffs remain visible; credentials remain sensitive. See [target authentication and state](https://cdot65.github.io/terraform-provider-prisma-airs/resources/red-team-target/#authentication-and-state).
 
-Import a CUSTOM/REST target with a `rest/<uuid>` hint to retain the REST family; plain UUID import chooses `custom`. API-masked credentials and unrecoverable payloads remain null on import. Configure desired values before connection edits.
+Import a CUSTOM/REST target with `<scope-name>/rest/<uuid>` (or `rest/<uuid>`) to retain the REST family; plain UUID import chooses `custom`. API-masked credentials and unrecoverable payloads remain null on import. Configure desired values before connection edits.
 
 ## Step 5: Use an existing channel or clean up
 

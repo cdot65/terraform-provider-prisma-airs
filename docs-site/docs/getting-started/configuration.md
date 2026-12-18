@@ -1,6 +1,6 @@
 # Configuration
 
-Use one OAuth identity per provider configuration. Credentials are shared across AI Runtime Security, AI Supply Chain Security, and AI Red Teaming clients; API endpoint overrides remain service-specific.
+Use one OAuth identity per provider configuration. Credentials are shared across Platform & Workspaces, AI Runtime Security, AI Gateway, AI Supply Chain Security, and AI Red Teaming clients; API endpoint overrides remain service-specific.
 
 ## Environment configuration
 
@@ -36,7 +36,7 @@ provider "prisma-airs" {
 }
 ```
 
-Explicit attributes override the corresponding environment variables. The provider accepts a common `token_endpoint` and separate Runtime Security, Supply Chain Security, and Red Teaming API endpoints. Leave overrides unset to use SDK defaults; the [configuration reference](../reference/provider-configuration.md) lists their exact names.
+Explicit attributes override the corresponding environment variables. The provider accepts top-level `token_endpoint`, `workspace_service_endpoint`, and `iam_endpoint` overrides alongside optional `runtime`, `red_team`, `gateway`, and `supply_chain` blocks. Leave overrides unset to use SDK defaults; the [configuration reference](../reference/provider-configuration.md) lists their exact names.
 
 ## Separate tenants
 
@@ -66,11 +66,11 @@ provider "prisma-airs" {
 }
 
 # Model group: Organize models; onboarding and scans are separate operations.
-resource "prisma-airs_supply_chain_security_group" "second" {
+resource "prisma-airs_supply_chain_model_security_group" "second" {
   provider    = prisma-airs.second
   name        = "second-tenant-models"
   source_type = "HUGGING_FACE"
 }
 ```
 
-Pass aliases explicitly into modules. Verify the second tenant's entitlement before applying Model Security resources.
+Pass aliases explicitly into modules. Verify the second tenant's entitlement before applying Supply Chain Security resources.

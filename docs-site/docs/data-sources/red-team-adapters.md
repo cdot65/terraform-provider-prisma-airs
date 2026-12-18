@@ -7,6 +7,7 @@ Discover existing adapter UUIDs without taking ownership or executing scripts.
 data "prisma-airs_red_team_adapters" "available" {}
 
 resource "prisma-airs_red_team_target" "application" {
+  workspace_id                = "workspace_default"
   name                        = "terraform-adapter-application"
   target_type                 = "APPLICATION"
   api_endpoint_type           = "NETWORK_BROKER"
