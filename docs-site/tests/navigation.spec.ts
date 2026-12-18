@@ -6,7 +6,7 @@ const routes = [
   'overview/', 'getting-started/', ...['installation', 'configuration', 'quick-start', 'authentication'].map(name => `getting-started/${name}/`),
   ...entries.map(entry => `${entry.guide}/`), 'products/gateway/',
   ...['authentication', 'managing-security-profiles', 'model-security-workflow', 'red-team-testing', 'gateway-workflow', 'migration', 'import-and-state', 'troubleshooting'].map(name => `guides/${name}/`),
-  'examples/', ...['runtime-policy', 'native-targets', 'red-team-adapters', 'model-security', 'gateway', 'repository-configurations', 'gateway-workspaces', 'skill-scanning', 'skill-onboarding'].map(name => `examples/${name}/`),
+  'examples/', ...['workspaces-and-supply-chain', 'runtime-policy', 'directional-security-profile', 'native-targets', 'red-team-adapters', 'model-security', 'gateway', 'repository-configurations', 'gateway-workspaces', 'skill-scanning', 'skill-onboarding'].map(name => `examples/${name}/`),
   'reference/', ...['provider-configuration', 'environment-variables', 'error-handling'].map(name => `reference/${name}/`),
   'reference/generated/provider/', ...entries.map(entry => `reference/generated/${entry.name}/`),
   ...['architecture', 'documentation', 'design-parity', 'sdk-upgrade-verification', 'product-refactor-verification'].map(name => `development/${name}/`),
@@ -113,7 +113,9 @@ test('product navigation agrees with implemented coverage', async ({page}) => {
     }
   }
   await page.goto('products/gateway/');
-  await expect(page.locator('article')).toContainText('16 resources and 16 data sources');
+  await expect(page.locator('article')).toContainText('18 Gateway resources');
+  await expect(page.locator('article')).toContainText('17 discovery data sources');
+  await expect(page.locator('article')).toContainText('prisma-airs_gateway_workspace_settings');
 });
 
 
@@ -138,6 +140,11 @@ test('workspace resource and lookup expose distinct exact schemas', async ({page
   await expect(page.locator('article')).not.toContainText('scope_management');
   await page.goto('examples/gateway-workspaces/');
   await expect(page.locator('article')).toContainText('scope_management');
+  await page.goto('resources/gateway-workspace-settings/');
+  await expect(page.locator('article')).toContainText('defaults');
+  await page.goto('reference/generated/prisma-airs_gateway_workspace_settings/');
+  await expect(page.locator('article')).toContainText('workspace_id');
+  await expect(page.locator('article')).toContainText('slug');
 });
 
 

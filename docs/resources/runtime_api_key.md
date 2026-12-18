@@ -17,6 +17,7 @@ data "prisma-airs_runtime_deployment_profiles" "all" {
 
 # Scanning access: Issue a key using an authorized deployment profile.
 resource "prisma-airs_runtime_api_key" "scanner" {
+  workspace_id           = "workspace_default"
   api_key_name           = "production-scanner"
   auth_code              = data.prisma-airs_runtime_deployment_profiles.all.items[0].auth_code
   rotation_time_interval = 90
@@ -28,6 +29,7 @@ resource "prisma-airs_runtime_api_key" "scanner" {
 ## Argument Reference
 
 - `api_key_name` - (Required, ForceNew) Name for the API key.
+- `workspace_id` - (Optional; required on create) Workspace SCM IAM `scope_name` (such as `"workspace_default"` or `prisma-airs_workspace.<name>.scope_name`).
 - `auth_code` - (Required, ForceNew) Deployment profile auth code. Use the `prisma-airs_runtime_deployment_profiles` data source to discover available auth codes.
 - `rotation_time_interval` - (Required, ForceNew) Rotation interval value (e.g., `90` for 90 days).
 - `rotation_time_unit` - (Required, ForceNew) Rotation time unit (`days`, `months`).
@@ -53,9 +55,10 @@ The `api_key` attribute is only available after creation. Store it securely as i
 
 ## Import
 
-API keys can be imported using the key ID:
+API keys can be imported using `<scope-name>/<api_key_id>` or the bare key ID (defaulting to `workspace_default`):
 
 ```bash
+terraform import prisma-airs_runtime_api_key.scanner workspace_default/<api_key_id>
 terraform import prisma-airs_runtime_api_key.scanner <api_key_id>
 ```
 

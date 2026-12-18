@@ -4,20 +4,20 @@ Create a parent Prisma AIRS workspace with a dedicated SCM IAM scope and access 
 
 ## Before you start
 
-Load [shared OAuth environment variables](../getting-started/authentication.md) and install provider `~> 0.14.0`. Ensure your service account has Platform/Workspace, SCM IAM, Runtime Security, Red Teaming, Gateway, and Supply Chain Security permissions.
+Load [shared OAuth environment variables](../getting-started/authentication.md) and install provider `~> 0.14.1`. Ensure your service account has Platform/Workspace, SCM IAM, Runtime Security, Red Teaming, Gateway, and Supply Chain Security permissions.
 
 ## Configure and apply
 
 Save this complete configuration as `main.tf` in a separate directory:
 
 ```hcl
-# Setup: Require provider v0.14.0+ with Go SDK v0.10.0 support.
+# Setup: Require provider v0.14.1+ with Go SDK v0.10.0 support.
 terraform {
   required_version = ">= 1.11.0, < 2.0.0"
   required_providers {
     prisma-airs = {
       source  = "cdot65/prisma-airs"
-      version = "~> 0.14.0"
+      version = "~> 0.14.1"
     }
   }
 }
@@ -77,7 +77,21 @@ resource "prisma-airs_red_team_custom_prompt_set" "safety_checks" {
   depends_on   = [prisma-airs_iam_access_policy.applications_admin]
 }
 
-# AI Gateway: Allow outbound model traffic, tag an integration with a custom slug, and scope routing config.
+# AI Gateway: Attach workspace defaults, allow outbound model traffic, tag an integration with a custom slug, and scope routing config.
+resource "prisma-airs_gateway_workspace_settings" "applications" {
+  workspace_id = prisma-airs_workspace.applications.id
+  icon         = "rocket"
+
+  defaults = {
+    metadata = {
+      env  = "prod"
+      team = "ai-platform"
+    }
+  }
+
+  depends_on = [prisma-airs_iam_access_policy.applications_admin]
+}
+
 resource "prisma-airs_gateway_egress_allowlist" "openai" {
   domain      = "api.openai.com"
   description = "Approved OpenAI inference endpoint"

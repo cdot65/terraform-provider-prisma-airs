@@ -7,7 +7,8 @@ Manages target configuration through the Red Team management API. Create and upd
 ```hcl
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "chatbot" {
-  name = "production-chatbot"
+  workspace_id = "workspace_default"
+  name         = "production-chatbot"
 
   rest {
     api_endpoint = "https://chatbot.example.com/chat"
@@ -70,10 +71,11 @@ Desired payloads, request headers, and credentials retain their configured value
 ## Import and outputs
 
 ```bash
+terraform import prisma-airs_red_team_target.chatbot workspace_default/rest/<uuid>
 terraform import prisma-airs_red_team_target.chatbot rest/<uuid>
 ```
 
-Plain UUID import chooses `custom` for a CUSTOM/REST target. The optional `<family>/<uuid>` hint distinguishes `rest` from `custom` and must match the observed family. Imports recover usable request/response payloads, request headers, fixed fields, and OAuth injection templates returned by the service. Missing or masked inputs stay null. Match observable settings to get a read-only no-op plan even without original credentials. Create/update requires complete inputs; `unavailable_fields` identifies each redacted leaf, such as `rest.request_headers/Authorization`. Supply each original nonempty value before updating, including when changing between `rest`, `custom`, and `streaming`. Nested keys use JSON Pointer escaping (`~0` for `~`, `~1` for `/`); arrays use zero-based indices. Empty or partial replacement objects cannot clear this guard. Never copy a mask into configuration. Omitted native response keys remain null until supplied.
+Plain UUID import chooses `custom` for a CUSTOM/REST target and leaves `workspace_id` unset; prefix with `<scope-name>/` to import directly into a specific workspace (pass the workspace's SCM IAM `scope_name`, never a Workspace UUID). The optional `<family>/<uuid>` hint distinguishes `rest` from `custom` and must match the observed family. Imports recover usable request/response payloads, request headers, fixed fields, and OAuth injection templates returned by the service. Missing or masked inputs stay null. Match observable settings to get a read-only no-op plan even without original credentials. Create/update requires complete inputs; `unavailable_fields` identifies each redacted leaf, such as `rest.request_headers/Authorization`. Supply each original nonempty value before updating, including when changing between `rest`, `custom`, and `streaming`. Nested keys use JSON Pointer escaping (`~0` for `~`, `~1` for `/`); arrays use zero-based indices. Empty or partial replacement objects cannot clear this guard. Never copy a mask into configuration. Omitted native response keys remain null until supplied.
 
 Outputs include `id`, `uuid`, `connection_type`, `response_mode`, `status`, `created_at`, and `updated_at`. Name and description are configurable; an omitted description becomes an empty string.
 

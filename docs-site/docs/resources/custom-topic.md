@@ -7,8 +7,9 @@ Manages a custom detection topic in Prisma AIRS Management API.
 ```hcl
 # Topic: Describe the content that a security profile should recognize.
 resource "prisma-airs_runtime_custom_topic" "sensitive_data" {
-  topic_name  = "sensitive-financial-data"
-  description = "Detects discussions about internal financial projections"
+  workspace_id = "workspace_default"
+  topic_name   = "sensitive-financial-data"
+  description  = "Detects discussions about internal financial projections"
 
   examples = [
     "What are next quarter's revenue targets?",
@@ -21,6 +22,7 @@ resource "prisma-airs_runtime_custom_topic" "sensitive_data" {
 ## Argument Reference
 
 - `topic_name` - (Required) Name of the custom topic.
+- `workspace_id` - (Optional; required on create) Workspace SCM IAM `scope_name` (such as `"workspace_default"` or `prisma-airs_workspace.<name>.scope_name`).
 - `description` - (Optional) Description of what the topic detects.
 - `examples` - (Optional) List of example strings for topic detection.
 
@@ -33,9 +35,10 @@ resource "prisma-airs_runtime_custom_topic" "sensitive_data" {
 
 ## Import
 
-Custom topics can be imported using the topic ID:
+Custom topics can be imported using `<scope-name>/<topic_id>` or the bare topic ID (defaulting to `workspace_default`):
 
 ```bash
+terraform import prisma-airs_runtime_custom_topic.sensitive_data workspace_default/<topic_id>
 terraform import prisma-airs_runtime_custom_topic.sensitive_data <topic_id>
 ```
 

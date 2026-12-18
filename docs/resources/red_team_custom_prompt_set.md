@@ -12,14 +12,16 @@ Manages a custom prompt set for red team testing in Prisma AIRS Red Team API.
 ```hcl
 # Prompts: Create a container; populate attack prompts separately.
 resource "prisma-airs_red_team_custom_prompt_set" "injection_tests" {
-  name        = "prompt-injection-tests"
-  description = "Custom prompt injection test cases"
+  workspace_id = "workspace_default"
+  name         = "prompt-injection-tests"
+  description  = "Custom prompt injection test cases"
 }
 ```
 
 ## Argument Reference
 
 - `name` - (Required) Name of the prompt set.
+- `workspace_id` - (Optional; required on create) Workspace SCM IAM `scope_name` (such as `"workspace_default"` or `prisma-airs_workspace.<name>.scope_name`).
 - `description` - (Optional) Description of the prompt set.
 
 ## Attribute Reference
@@ -39,6 +41,7 @@ Deleting a custom prompt set archives it rather than permanently removing it, as
 ## Import
 
 ```bash
+terraform import prisma-airs_red_team_custom_prompt_set.injection_tests workspace_default/<uuid>
 terraform import prisma-airs_red_team_custom_prompt_set.injection_tests <uuid>
 ```
 

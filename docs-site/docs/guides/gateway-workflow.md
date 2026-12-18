@@ -1,16 +1,18 @@
 # AI Gateway workflow
 
-Provider v0.10.0 includes 16 Gateway resources and 15 metadata data sources, covering CRUD for the twelve SDK families plus service/user key separation and two explicit workspace-binding resources. See the [derived product catalog](../reference/index.md) for exact names and schemas.
+Provider v0.14.1 includes 18 Gateway resources (17 active plus deprecated `prisma-airs_gateway_workspace`) and 17 discovery data sources (15 active plus 2 deprecated), covering Gateway workspace settings (`prisma-airs_gateway_workspace_settings`), egress allowlists, routing configs, guardrails, tagged custom-slug integrations and providers, explicit workspace bindings, MCP servers, service/user API keys, usage/rate limits, secret references, deployments, and provider-family catalog discovery. See the [derived product catalog](../reference/index.md) for exact names and schemas.
 
 ## Configure access
 
-Use the shared SCM OAuth credentials and TSG defaults. The optional `gateway` block accepts `data_endpoint`, `admin_endpoint` and `iam_endpoint`; otherwise `PANW_AI_GW_DATA_ENDPOINT`, `PANW_AI_GW_ADMIN_ENDPOINT`, `PANW_IAM_ENDPOINT` and SDK defaults apply. A Gateway-enabled tenant and appropriate existing role grants are prerequisites. Use the [managed workspace guide](../resources/gateway-workspace.md) to coordinate a dedicated scope and workspace, or supply an existing externally managed workspace.
+Use the shared SCM OAuth credentials and TSG defaults. Configure parent Platform endpoints (`workspace_service_endpoint`, `iam_endpoint`) at the top level and optional Gateway overrides (`data_endpoint`, `admin_endpoint`) inside the `gateway` block; otherwise `PANW_WORKSPACE_SERVICE_ENDPOINT`, `PANW_IAM_ENDPOINT`, `PANW_AI_GW_DATA_ENDPOINT`, `PANW_AI_GW_ADMIN_ENDPOINT`, and SDK defaults apply.
+
+Create workspaces with [`prisma-airs_workspace`](../resources/workspace.md) and attach Gateway-specific defaults (`defaults.metadata`, `defaults.config_id`), `icon`, or workspace-level `rate_limits` / `usage_limits` with [`prisma-airs_gateway_workspace_settings`](../resources/gateway-workspace-settings.md). Grant workspace access explicitly with [`prisma-airs_iam_access_policy`](../resources/iam-access-policy.md).
 
 ## Establish dependencies
 
-Create an organization integration, then its workspace-binding resource, then a workspace provider or MCP server. Declare `depends_on` on the binding. Bindings manage only their own integration/workspace pair; they never replace every workspace mapping or create default providers. Import existing enabled pairs before managing them. If workspace-list metadata reports truncation and the pair is not visible, Terraform returns a verification error and retains state rather than declaring the binding absent.
+Create an organization integration (with optional `tags` and caller-chosen immutable `slug`), then its workspace-binding resource (`workspace_id = prisma-airs_workspace.<name>.id`), then a workspace provider or MCP server. Declare `depends_on` on the binding. Bindings manage only their own integration/workspace pair; they never replace every workspace mapping or create default providers. Import existing enabled pairs before managing them. If workspace-list metadata reports truncation and the pair is not visible, Terraform returns a verification error and retains state rather than declaring the binding absent.
 
-See the [complete Gateway example](../examples/gateway.md). Use `airs cli aigateway workspaces list` to locate your existing workspace. Resolve upstream provider-family IDs with the [AI provider catalog data source](../data-sources/gateway-ai-providers.md), using `open-ai` for OpenAI and `anthropic` for Anthropic. Catalog discovery requires provider 0.11.0 or later.
+See the [complete Gateway example](../examples/gateway.md) or [repository Gateway root](https://github.com/cdot65/terraform-provider-prisma-airs/tree/main/examples/gateway). Use `data.prisma-airs_workspaces` or `airs workspaces list` to locate existing workspace UUIDs. Resolve upstream provider-family IDs with the [AI provider catalog data source](../data-sources/gateway-ai-providers.md), using `open-ai` for OpenAI and `anthropic` for Anthropic.
 
 ## Review routing changes
 
@@ -18,7 +20,7 @@ Write complete native HCL routing objects. Config updates retain the resource ID
 
 ## Preserve secrets
 
-Guardrail parameter maps, integration/MCP configuration, manager auth and deployment inputs are sensitive desired settings; masked reads cannot detect arbitrary drift inside those values. Removing a sensitive input does not erase remote credentials. Supply an explicit new value or deliberately replace the object. API keys and deployment creation outputs are one-time material: preserve them in a secret store, protect state, and never expect import to recover them. Key or deployment auth rotation is not automatic.
+Guardrail parameter maps, integration/MCP configuration, manager auth, and deployment inputs are sensitive desired settings; masked reads cannot detect arbitrary drift inside those values. Removing a sensitive input does not erase remote credentials. Supply an explicit new value or deliberately replace the object. API keys and deployment creation outputs are one-time material: preserve them in a secret store, protect state, and never expect import to recover them. Key or deployment auth rotation is not automatic.
 
 ## Recover a failed follow-up read
 
@@ -30,6 +32,6 @@ Data sources return a page of safe metadata. Config and deployment routes expose
 
 ## Destroy owned objects
 
-Providers and servers depend on their workspace bindings and are removed first. Binding destruction disables only the owned pair. Deployment destruction archives the registration and verifies its status; discovery may still list archived records. Other resources verify remote absence. Externally archived/deleted child objects leave managed state on refresh. Managed workspaces retain archived identities for owned-scope cleanup before replacement.
+Providers and servers depend on their workspace bindings and are removed first. Binding destruction disables only the owned pair. Destroying `prisma-airs_gateway_workspace_settings` clears only the settings it managed without archiving the parent workspace or modifying IAM scopes. Deployment destruction archives the registration and verifies its status; discovery may still list archived records. Other resources verify remote absence. Externally archived/deleted child objects leave managed state on refresh.
 
-The provider does not perform inference, MCP tool invocation, scans, connectivity probes, connection termination, usage-counter resets, infrastructure provisioning, IAM access-policy grants and workspace membership, integration model selection, MCP capabilities/access synchronization, or guardrail MCP mapping synchronization. Those lifecycle/configuration extensions need their own ownership designs and tests. Other product API gaps remain separate follow-up work.
+The provider does not perform inference, MCP tool invocation, scans, connectivity probes, connection termination, usage-counter resets, infrastructure provisioning, integration model selection, MCP capabilities/access synchronization, or guardrail MCP mapping synchronization. Those lifecycle/configuration extensions need their own ownership designs and tests.

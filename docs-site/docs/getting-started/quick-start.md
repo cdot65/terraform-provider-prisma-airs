@@ -1,12 +1,13 @@
 # Quick start
 
-For a complete installation-to-cleanup walkthrough, use [Getting started](index.md). The examples here require the updated provider installed from [source](installation.md#use-the-updated-provider-from-source).
+For a complete installation-to-cleanup walkthrough, use [Getting started](index.md). Install provider `v0.14.1` from the [Terraform Registry](installation.md) before running these configurations.
 
 ## Security profile
 
 ```hcl
-# Policy: Configure inspection; policy edits create new profile revisions.
+# Policy: Configure inspection in a workspace; policy edits create new profile revisions.
 resource "prisma-airs_runtime_security_profile" "example" {
+  workspace_id = "workspace_default"
   profile_name = "my-ai-security-profile"
 
   ai_security_profile {
@@ -27,7 +28,8 @@ Policy changes create a new AIRS UUID and revision while Terraform keeps the res
 ```hcl
 # Target: Register the endpoint contract; apply does not run an assessment.
 resource "prisma-airs_red_team_target" "app" {
-  name = "my-ai-application"
+  workspace_id = "workspace_default"
+  name         = "my-ai-application"
 
   rest {
     api_endpoint = "https://app.example.com/chat"

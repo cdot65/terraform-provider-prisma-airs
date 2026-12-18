@@ -4,23 +4,33 @@ Import establishes Terraform ownership of existing AIRS infrastructure. Write th
 
 | Resource | Import identifier |
 | --- | --- |
-| Security profile | Profile name; selects highest numeric revision |
-| Custom topic | Topic ID |
-| API key | API-key ID |
-| Customer app | Existing application name |
-| Model Security group | Group UUID |
-| Red Team target | UUID or matching `family/uuid` hint |
-| Custom prompt set | Prompt-set UUID |
-| Red Team adapter | Adapter UUID; script and complete variable inventory |
+| Parent workspace (`prisma-airs_workspace`) | `<workspace-uuid>`, `<workspace-uuid>/<scope-name>`, or `managed/<workspace-uuid>/<scope-name>` |
+| Gateway workspace settings (`prisma-airs_gateway_workspace_settings`) | `<workspace-uuid>` (hydrates active `icon`, `defaults`, `rate_limits`, `usage_limits`) |
+| SCM IAM access policy (`prisma-airs_iam_access_policy`) | Access-policy UUID |
+| Workspace-scoped Gateway resources (`config`, `guardrail`, `provider`, `mcp_server`, `service_api_key`, `user_api_key`, `usage_limit`, `rate_limit`) | `<workspace-uuid>/<resource-id>` |
+| Organisation Gateway resources (`egress_allowlist`, `integration`, `mcp_integration`, `org_guardrail`, `secret_reference`, `deployment`) | `<resource-id>` (or `<integration-uuid>/<workspace-uuid>` for workspace bindings) |
+| Runtime security profile | `<scope-name>/<profile-name>` or bare `<profile-name>` (defaults to `workspace_default`; selects highest numeric revision) |
+| Runtime custom topic | `<scope-name>/<topic-id>` or bare `<topic-id>` |
+| Runtime API key | `<scope-name>/<api-key-id>` or bare `<api-key-id>` |
+| Runtime customer app | `<scope-name>/<app-name>` or bare `<app-name>` |
+| Red Team target | `<scope-name>/<uuid>`, `<scope-name>/<family>/<uuid>`, `<family>/<uuid>`, or bare `<uuid>` |
+| Red Team custom prompt set | `<scope-name>/<uuid>` or bare `<uuid>` |
+| Red Team adapter | `<scope-name>/<uuid>` or bare `<uuid>` (recovers script and complete variable inventory) |
+| Unified Supply Chain group (`prisma-airs_supply_chain_group`) | Group UUID |
+| Supply Chain group rule (`prisma-airs_supply_chain_group_rule`) | `<group-uuid>/<rule-instance-uuid>` |
+| Standalone Model Security group (`prisma-airs_supply_chain_model_security_group`) | Group UUID |
+| Supply Chain artifact override (`prisma-airs_supply_chain_artifact_override`) | Override UUID |
 
 ```bash
-terraform import prisma-airs_runtime_security_profile.production production-profile
-terraform import prisma-airs_runtime_customer_app.chatbot customer-support-chatbot
-terraform import prisma-airs_red_team_target.app rest/00000000-0000-0000-0000-000000000000
+terraform import prisma-airs_workspace.applications '<workspace-uuid>/<scope-name>'
+terraform import prisma-airs_gateway_workspace_settings.applications '<workspace-uuid>'
+terraform import prisma-airs_runtime_security_profile.production 'workspace_default/production-profile'
+terraform import prisma-airs_runtime_customer_app.chatbot 'workspace_default/customer-support-chatbot'
+terraform import prisma-airs_red_team_target.app 'workspace_default/rest/00000000-0000-0000-0000-000000000000'
 terraform plan
 ```
 
-Use real identifiers from your tenant. Import supports active objects; archived prompt sets and tombstoned model groups are rejected.
+Use real identifiers from your tenant. Import supports active objects; archived workspaces, archived prompt sets, and tombstoned model/supply-chain groups are rejected.
 
 ## Versioned profile ownership
 
@@ -46,9 +56,12 @@ Native Gateway routing objects support bare HCL nulls after import. Existing sta
 
 | Object | Result |
 | --- | --- |
+| Parent workspace (`prisma-airs_workspace`) | Non-deletable (`HTTP 405`); cleans owned managed IAM scope, removes state, and emits a retention warning |
+| Gateway workspace settings (`prisma-airs_gateway_workspace_settings`) | Clears only managed `icon`, `defaults`, `rate_limits`, and `usage_limits`; leaves workspace active and untouched |
 | Named security profile | Deletes all revisions of the managed name |
 | API key | Deletes key; the service can cascade deletion to its customer app |
-| Model Security group | Leaves a tombstone; Terraform treats it as absent |
+| Supply Chain / Model Security group | Leaves a tombstone; Terraform treats it as absent |
+| Supply Chain group rule | Restores the captured `original_state` baseline rather than deleting the rule definition |
 | Custom prompt set | Archives the set; Terraform treats it as absent |
 | Network Broker channel | Externally managed; target operations leave it untouched |
 
