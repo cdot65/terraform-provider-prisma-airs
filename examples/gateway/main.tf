@@ -65,6 +65,19 @@ variable "mcp_bearer_token" {
 # Discovery: Resolve AI provider family UUIDs without managing catalog entries.
 data "prisma-airs_gateway_ai_providers" "catalog" {}
 
+# Workspace Settings: Configure Gateway-only defaults.metadata and icon on the parent workspace.
+resource "prisma-airs_gateway_workspace_settings" "application" {
+  workspace_id = var.workspace_id
+  icon         = "rocket"
+
+  defaults = {
+    metadata = {
+      env     = "development"
+      managed = "terraform"
+    }
+  }
+}
+
 # Egress Allowlist: Authorize outbound calls to the upstream model API domain.
 resource "prisma-airs_gateway_egress_allowlist" "upstream" {
   domain      = var.provider_slug == "anthropic" ? "api.anthropic.com" : "api.openai.com"

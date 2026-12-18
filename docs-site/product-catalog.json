@@ -198,6 +198,10 @@
         "guide": "resources/gateway-workspace"
       },
       {
+        "name": "prisma-airs_gateway_workspace_settings",
+        "guide": "resources/gateway-workspace-settings"
+      },
+      {
         "name": "prisma-airs_gateway_egress_allowlist",
         "guide": "resources/gateway-egress-allowlist"
       }

@@ -1,6 +1,21 @@
 # Discovery: Resolve AI provider family UUIDs from the tenant catalog.
 data "prisma-airs_gateway_ai_providers" "catalog" {}
 
+# Gateway Workspace Settings: Manage Gateway-only defaults.metadata and icon on the parent workspace.
+resource "prisma-airs_gateway_workspace_settings" "main" {
+  workspace_id = prisma-airs_workspace.main.id
+  icon         = "rocket"
+
+  defaults = {
+    metadata = {
+      env     = "example"
+      managed = "terraform"
+    }
+  }
+
+  depends_on = [prisma-airs_iam_access_policy.workspace_admin]
+}
+
 # Egress Allowlist: Permit outbound model inference to an approved domain.
 resource "prisma-airs_gateway_egress_allowlist" "openai" {
   domain      = "api.openai.com"

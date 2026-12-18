@@ -6,7 +6,7 @@ subcategory: "AI Gateway"
 # prisma-airs_gateway_workspace Resource
 
 **Deprecated**
-Use [`prisma-airs_workspace`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/workspace/) for parent-level AIRS workspace management. Migrate existing state without replacement using a declarative `moved {}` block from `prisma-airs_gateway_workspace` to `prisma-airs_workspace`.
+Use [`prisma-airs_workspace`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/workspace/) for parent-level AIRS workspace management, and pair it with [`prisma-airs_gateway_workspace_settings`](https://cdot65.github.io/terraform-provider-prisma-airs/resources/gateway-workspace-settings/) if you manage Gateway-only `defaults`, `icon`, `rate_limits`, or `usage_limits`. Migrate existing workspace state without replacement using a declarative `moved {}` block from `prisma-airs_gateway_workspace` to `prisma-airs_workspace`.
 
 `prisma-airs_gateway_workspace` coordinates workspace creation and archival with an explicit IAM scope. Available in provider v0.10.0 using published Go SDK v0.8.1.
 

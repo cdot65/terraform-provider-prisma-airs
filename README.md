@@ -35,15 +35,15 @@ terraform init && terraform apply
 
 ## Coverage
 
-34 resources and 38 data sources across five domains:
+35 resources and 39 data sources across five domains:
 
 | Product | Current functionality |
 | --- | --- |
 | Platform & Workspaces | Parent workspaces (`prisma-airs_workspace` with `moved {}` from Gateway workspaces), SCM IAM access policies, and workspace/policy discovery (2 resources, 3 data sources) |
 | AI Runtime Security | Workspace-scoped directional profiles, topics, API keys, customer apps, DLP and deployment catalogs (4 resources, 2 data sources) |
 | AI Red Teaming | Workspace-scoped targets, adapters, custom prompt sets, and adapter discovery (3 resources, 2 data sources) |
-| AI Gateway | 17 management resources and 17 discovery data sources including egress allowlists, clearable tags, custom slugs, and workspace-scoped routing |
-| AI Supply Chain Security | Unified Supply Chain Security Groups & rule instances, delineated Model Security groups (`moved {}` migration), GA artifact overrides/artifacts/scans, rule catalog filtering, and legacy Skill Scanning preview (8 resources, 14 data sources) |
+| AI Gateway | 18 management resources and 17 discovery data sources including workspace settings (`defaults.metadata`, `icon`, workspace limits), egress allowlists, clearable tags, custom slugs, and workspace-scoped routing |
+| AI Supply Chain Security | Unified Supply Chain Security Groups & rule instances, delineated Model Security groups (`moved {}` migration), GA artifact overrides/artifacts/scans, rule catalog filtering, and legacy Skill Scanning preview (8 resources, 15 data sources) |
 
 See the [generated product catalog](https://cdot65.github.io/terraform-provider-prisma-airs/reference/) for exact Terraform names. Parent endpoint overrides (`workspace_service_endpoint`, `iam_endpoint`) live at the provider root; product overrides use optional `runtime`, `red_team`, `gateway`, and `supply_chain` blocks; credentials remain shared.
 

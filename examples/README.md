@@ -6,14 +6,14 @@ Working, validated Terraform configurations for `terraform-provider-prisma-airs`
 
 | Directory | Description |
 | --- | --- |
-| [`complete/`](complete/) | All **32 active resources** across Platform & Workspaces, AI Runtime Security, AI Red Teaming, AI Gateway, and AI Supply Chain Security in one modular root |
+| [`complete/`](complete/) | All **33 active resources** across Platform & Workspaces, AI Runtime Security, AI Red Teaming, AI Gateway, and AI Supply Chain Security in one modular root |
 
 ## Focused Domain Examples
 
 | Directory | Domain | What It Demonstrates |
 | --- | --- | --- |
 | [`platform/`](platform/) | Platform & Workspaces | Parent `prisma-airs_workspace` (`managed` and `external`), `prisma-airs_iam_access_policy` (scope + PRN), workspace & policy discovery, and `moved {}` migration |
-| [`gateway/`](gateway/) | AI Gateway | Egress allowlist, tagged integration with custom slug, workspace binding, custom-slug provider, workspace & org guardrails, routing config, usage/rate limits, service API key, and optional MCP chain |
+| [`gateway/`](gateway/) | AI Gateway | Workspace settings (`defaults.metadata`, `icon`), egress allowlist, tagged integration with custom slug, workspace binding, custom-slug provider, workspace & org guardrails, routing config, usage/rate limits, service API key, and optional MCP chain |
 | [`runtime/`](runtime/) | AI Runtime Security | Workspace-scoped custom topics, directional (`per_content_type`) and classic DLP-bound security profiles, optional Runtime API key, and DLP/deployment profile discovery |
 | [`red-team/`](red-team/) | AI Red Teaming | Workspace-scoped custom prompt sets, native REST and optional OpenAI targets, draft Python adapter (`adapter.py`), optional adapter-backed target, and adapter discovery |
 | [`agent-security/`](agent-security/) | AI Supply Chain (Agents & Skills) | Unified `prisma-airs_supply_chain_group` (`skill_security_group {}`), HCL-native `data.prisma-airs_supply_chain_group_rule_instances`, `prisma-airs_supply_chain_group_rule`, `prisma-airs_supply_chain_artifact_override`, and SKILL inventory/scan discovery |
